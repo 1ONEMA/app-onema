@@ -8,6 +8,7 @@ import { seedPricingV1, seedPricingV2 } from '../modules/care/catalog.ts';
 import { importCafeBatches, seedCafeLibrary } from '../modules/cafe/routes.ts';
 import { loadPops } from '../modules/pops/routes.ts';
 import { loadLegalTexts } from '../modules/legal.ts';
+import { currentPartnerTerm } from '../modules/specialist/partner-term.ts';
 import { config } from '../config.ts';
 import { audit } from '../lib/audit.ts';
 import { hashPassword } from '../lib/security.ts';
@@ -169,6 +170,15 @@ export async function seedDemo(part: 'all' | 'base' | 'academy' = 'all') {
     // Demonstração: uma especialista já credenciada (APTO) para exercitar ofertas e repasses.
     if (ids.especialistaOne) await run(`INSERT INTO partner_training_status (partner_id, journey_state, credentialing_decision, decision_note, decided_at, updated_at)
       VALUES (?, 'NAO_INICIADA', 'APTO', ?, ?, ?) ON CONFLICT (partner_id) DO NOTHING`, ids.especialistaOne, `${DEMO_LABEL} credenciamento de demonstração`, now, now);
+    // Demonstração: especialistas fictícias já com o Termo de Parceria vigente aceito (ofertas e testes continuam funcionando).
+    const term = await currentPartnerTerm();
+    if (term) {
+      for (const u of DEMO_USERS.filter((x) => (x.roles as readonly string[]).includes('ESPECIALISTA'))) {
+        if (await one('SELECT 1 AS ok FROM legal_acceptances WHERE user_id = ? AND code = ? AND version = ? AND content_hash = ?', ids[u.key], term.code, term.version, term.content_hash)) continue;
+        await run('INSERT INTO legal_acceptances (id, user_id, code, version, content_hash, context, accepted_at, legal_text_id, evidence_json) VALUES (?,?,?,?,?,?,?,?,?)',
+          uid(), ids[u.key], term.code, term.version, term.content_hash, 'DEMONSTRACAO_SEED', now, term.id, JSON.stringify({ demo: true, note: DEMO_LABEL }));
+      }
+    }
     }
     if (part === 'academy') {
       for (const r of await all<any>(`SELECT id, email FROM users WHERE email IN (?, ?)`, emailOfDemo('gestor'), emailOfDemo('rt'))) {

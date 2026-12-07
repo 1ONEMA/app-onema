@@ -28,6 +28,7 @@ import { HomePage } from './pages/public/HomePage';
 import { PlatformPage } from './pages/public/PlatformPage';
 import { SpecialistPage } from './pages/public/SpecialistPage';
 import { ApplicationPage } from './pages/public/ApplicationPage';
+import { PartnerTermPage } from './pages/care/PartnerTerm';
 import { ServicePage } from './pages/public/ServicePage';
 import { VisitPage } from './pages/care/VisitPage';
 import { RequestFlow } from './pages/care/RequestFlow';
@@ -94,6 +95,7 @@ export default function App() {
       <Route path="/especialista/avaliacoes" element={<RequireAuth roles={['ESPECIALISTA']}><SpecialistReviewsPage /></RequireAuth>} />
       <Route path="/especialista/repasses" element={<RequireAuth roles={['ESPECIALISTA']}><MyPayoutsPage /></RequireAuth>} />
       <Route path="/especialista/candidatura" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
+      <Route path="/especialista/termo" element={<RequireAuth><PartnerTermPage /></RequireAuth>} />
       <Route path="/cuidados/:key" element={<Layout><ServicePage /></Layout>} />
       <Route path="/solicitar" element={<Layout><CoverageGate><RequestFlow /></CoverageGate></Layout>} />
       <Route path="/solicitacoes/:id" element={<RequireAuth roles={['PACIENTE']}><RequestDetailPage /></RequireAuth>} />

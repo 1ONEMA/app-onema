@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { Client, emailOf, loginAs, one, setup } from './helpers.ts';
+import { Client, acceptPartnerTerm, emailOf, loginAs, one, setup } from './helpers.ts';
 import { validCpf } from '../src/modules/specialist/routes.ts';
 
 let app: FastifyInstance;
@@ -64,6 +64,9 @@ describe('Candidatura ONEMA ONE', () => {
     for (const k of ['FOTO', 'PROVA_VIVA', 'DIPLOMA_FRENTE', 'DIPLOMA_VERSO', 'CERTIFICADO', 'CERTIFICADO']) expect((await upload(c, k)).status).toBe(200);
     expect((await upload(c, 'COREN', 'image/png', Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0]))).body.application.missingDocuments).toEqual([]);
     expect((await c.get('/api/specialist/application')).body.application.documents.filter((d: any) => d.kind === 'CERTIFICADO')).toHaveLength(2);
+    // Termo de Adesão, Parceria e Responsabilidade Profissional v1.2: sem o aceite da versão vigente, o cadastro não é enviado.
+    expect((await c.post('/api/specialist/application/submit')).body.error.code).toBe('PARTNER_TERM_REQUIRED');
+    await acceptPartnerTerm(c);
     const sent = await c.post('/api/specialist/application/submit');
     expect(sent.body.application.status).toBe('ENVIADA');
     expect((await c.put('/api/specialist/application', FORM)).status).toBe(409); // bloqueada durante a análise

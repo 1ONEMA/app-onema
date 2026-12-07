@@ -17,6 +17,7 @@ import { getObject, putObject } from '../../lib/storage.ts';
 import { lookupHash, openField, sealField } from '../../lib/security.ts';
 import { validCpf } from '../../lib/cpf.ts';
 import { recordAcceptance } from '../legal.ts';
+import { partnerTermOk } from './partner-term.ts';
 import { nowIso, sha256, uid } from '../../lib/util.ts';
 import { notify } from '../prime/core.ts';
 import { canSeeOnemaId, foldSql, foldText, formatOnemaId, likeEscape, parseOnemaIdQuery } from './onema-id.ts';
@@ -236,6 +237,8 @@ export async function specialistRoutes(app: FastifyInstance) {
       if (!row.address_sealed) throw unprocessable('ADDRESS_REQUIRED', 'Informe o endereço residencial completo e salve os dados.');
       if (row.professional_category !== 'ENFERMEIRO') throw unprocessable('CATEGORY_NOT_ALLOWED', 'A rede ONEMA ONE é formada somente por Enfermeiras(os).');
       if (!row.professional_category || !row.states_json) throw unprocessable('PROFESSIONAL_DATA_REQUIRED', 'Informe a categoria profissional e os estados em que pretende atender e salve os dados.');
+      // Termo de Adesão, Parceria e Responsabilidade Profissional (v1.2): aceite da versão vigente é obrigatório para enviar.
+      if (!(await partnerTermOk(a.userId))) throw unprocessable('PARTNER_TERM_REQUIRED', 'Leia e aceite o Termo de Adesão, Parceria e Responsabilidade Profissional ONEMA ONE antes de enviar a candidatura.');
       // ID ONEMA: gerado pela sequência do banco no primeiro envio, na mesma transação; reenvios (após correção) mantêm o número.
       // Gerar o ID não autoriza atendimento: o cadastro segue pendente de aprovação do RT.
       const upd = (await one<any>(`UPDATE specialist_applications SET status = 'ENVIADA', submitted_at = ?, updated_at = ?,

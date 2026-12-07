@@ -1886,4 +1886,15 @@ CREATE TRIGGER specialist_onema_id_guard BEFORE INSERT OR UPDATE ON specialist_a
 ALTER TABLE specialist_applications ADD CONSTRAINT specialist_applications_onema_id_required CHECK (status = 'RASCUNHO' OR onema_id IS NOT NULL);
 ALTER TABLE specialist_applications ADD CONSTRAINT specialist_applications_onema_id_positive CHECK (onema_id IS NULL OR onema_id > 0);
 ` },
+  { name: '032_termo_especialista_v12', sql: `
+-- 032: Termo de Adesão, Parceria e Responsabilidade Profissional (ONEMA-JUR-ESP-001 v1.2, 04/12/2026).
+-- Aceite versionado: texto aceito (snapshot imutável em legal_texts) e evidência técnica proporcional (hashes de IP e
+-- navegador, sessão autenticada). O aceite de cada oferta guarda a versão do termo vigente aceita naquele momento.
+ALTER TABLE legal_acceptances ADD COLUMN legal_text_id TEXT REFERENCES legal_texts(id);
+ALTER TABLE legal_acceptances ADD COLUMN evidence_json TEXT;
+CREATE INDEX ix_legal_acceptances_code ON legal_acceptances(code, version);
+ALTER TABLE care_events ADD COLUMN partner_term_version TEXT;
+ALTER TABLE care_events ADD COLUMN partner_term_hash TEXT;
+ALTER TABLE tele_episodes ADD COLUMN partner_term_version TEXT;
+` },
 ];

@@ -29,6 +29,7 @@ import { cpfSchema } from '../../lib/cpf.ts';
 import { currentVersion, offerByCode, publicOffer } from './catalog.ts';
 import { applyPaymentEvent, buildQuote, patientOrderView, placeOrder } from './core.ts';
 import { WAVE_FILTER_SQL, checkCoverage, engineParams, eventState, offerLog, requestWindow, runOfferSweep, windowDisplay } from './offer-engine.ts';
+import { TERM_REQUIRED_MESSAGE, acceptedTermSnapshot, partnerTermOk, partnerTermStatus, termRequired } from '../specialist/partner-term.ts';
 
 /** Janela absoluta (São Paulo) gravada na solicitação, no momento em que o paciente escolhe. */
 async function saveRequestWindow(id: string, b: { whenPref: string; whenDate?: string | null; timeWindow?: string | null }) {
@@ -495,9 +496,11 @@ export async function careRoutes(app: FastifyInstance) {
     // Indisponível: pausa novas ofertas (e seus alertas). Habilitações: só serviços das áreas aprovadas na candidatura.
     const prefs = await specialistPrefs(a.userId);
     const needs = await specialistNeeds(a.userId);
+    // Termo de parceria vigente não aceito: sem NOVAS ofertas (histórico, atos aceitos e repasses continuam).
+    const termOk = await partnerTermOk(a.userId);
     await runOfferSweep();
     const nowTs = nowIso();
-    const rows = !prefs.available ? [] : await all<any>(`SELECT e.id, e.label, e.act_type, e.modality, e.unit_payout_cents, e.region, e.created_at, o.item_code, o.item_name,
+    const rows = !prefs.available || !termOk ? [] : await all<any>(`SELECT e.id, e.label, e.act_type, e.modality, e.unit_payout_cents, e.region, e.created_at, o.item_code, o.item_name,
         r.when_pref, r.when_date, r.time_window, r.materials, e.window_start, e.window_end, e.window_label, e.offer_wave, e.reference_specialist_id
         FROM care_events e JOIN service_orders o ON o.id = e.order_id LEFT JOIN care_requests r ON r.id = o.request_id
         LEFT JOIN catalog_items ci ON ci.code = o.item_code
@@ -515,7 +518,8 @@ export async function careRoutes(app: FastifyInstance) {
         FROM care_events e JOIN service_orders o ON o.id = e.order_id LEFT JOIN payout_entries p ON p.event_id = e.id
         WHERE e.specialist_id = ? ORDER BY e.accepted_at DESC LIMIT 100`, a.userId);
     const mine = mineRows.map(({ attention, plan_validated_at, ...m }: any) => ({ ...m, state: eventState({ ...m, attention, plan_validated_at }) }));
-    return { offers, mine, available: prefs.available, rule: 'Aceite livre e recusa sem penalidade. O mesmo enfermeiro não é obrigatório em todos os eventos do pacote.' };
+    return { offers, mine, available: prefs.available, rule: 'Aceite livre e recusa sem penalidade. O mesmo enfermeiro não é obrigatório em todos os eventos do pacote.',
+      partnerTerm: termOk ? null : { ...(await partnerTermStatus(a.userId)), message: TERM_REQUIRED_MESSAGE } };
   });
 
   /** Recusa livre e sem penalidade: a oferta deixa de aparecer só para quem recusou; continua disponível para a rede. */
@@ -543,14 +547,18 @@ export async function careRoutes(app: FastifyInstance) {
     const a = await specialist(req);
     const { id } = parse(idParam, req.params);
     if (!(await specialistPrefs(a.userId)).available) throw conflict('SPECIALIST_UNAVAILABLE', 'Você está indisponível. Fique disponível para aceitar ofertas (a oferta é revalidada no aceite).');
+    if (!(await partnerTermOk(a.userId))) throw termRequired();
     return await tx(async () => {
       const now = nowIso();
+      // Snapshot contratual: versão e hash do termo de parceria vigente (aceito) no momento do aceite da oferta.
+      const term = await acceptedTermSnapshot(a.userId);
       if (demoOnly(a) && !(await one(`SELECT 1 AS ok FROM care_events e JOIN service_orders o ON o.id = e.order_id WHERE e.id = ? ${DEMO_PATIENT_SQL}`, id))) {
         throw conflict('OFFER_UNAVAILABLE', 'Esta oferta não está mais disponível.');
       }
       // Uma transação confirma um único profissional por evento (o UPDATE condicional é o ponto de exclusão mútua).
-      const r = await run(`UPDATE care_events e SET status = 'ACEITO', specialist_id = ?, accepted_at = ?, visit_code = ?, attention = NULL, attention_at = NULL, updated_at = ?
-        WHERE e.id = ? AND e.status = 'DISPONIVEL' AND ${WAVE_FILTER_SQL}`, a.userId, now, newVisitCode(), now, id, a.userId, now);
+      const r = await run(`UPDATE care_events e SET status = 'ACEITO', specialist_id = ?, accepted_at = ?, visit_code = ?, attention = NULL, attention_at = NULL, updated_at = ?,
+          partner_term_version = ?, partner_term_hash = ?
+        WHERE e.id = ? AND e.status = 'DISPONIVEL' AND ${WAVE_FILTER_SQL}`, a.userId, now, newVisitCode(), now, term?.version ?? null, term?.contentHash ?? null, id, a.userId, now);
       if (!r.changes) {
         const cur = await one<any>('SELECT status, specialist_id, reference_specialist_id, reference_until FROM care_events WHERE id = ?', id);
         // Repetição do vencedor (duplo clique, reenvio após timeout): mesmo resultado, sem novo ato.

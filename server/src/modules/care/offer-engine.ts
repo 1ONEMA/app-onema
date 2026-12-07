@@ -17,6 +17,7 @@ import { nowIso, uid } from '../../lib/util.ts';
 import { notify } from '../prime/core.ts';
 import { notifyRole } from '../finance/payouts.ts';
 import { partnerActive } from '../specialist/validation.ts';
+import { partnerTermOk } from '../specialist/partner-term.ts';
 import { specialistNeeds, specialistPrefs } from './specialist-panel.ts';
 
 // ---------------- Parâmetros (Gestão) ----------------
@@ -106,7 +107,8 @@ async function referenceFor(orderId: string, eventId: string): Promise<string | 
   const r = await one<any>(`SELECT specialist_id FROM care_events WHERE order_id = ? AND id <> ? AND specialist_id IS NOT NULL AND status IN ('ACEITO','CONCLUIDO')
     ORDER BY COALESCE(completed_at, accepted_at) DESC LIMIT 1`, orderId, eventId);
   if (!r?.specialist_id) return null;
-  return (await partnerActive(r.specialist_id)) ? r.specialist_id : null;
+  // Reserva só para quem pode aceitar agora (credenciado e com o termo de parceria vigente aceito).
+  return (await partnerActive(r.specialist_id)) && (await partnerTermOk(r.specialist_id)) ? r.specialist_id : null;
 }
 
 /** Publica a oferta de um evento (primeira onda). Chamar dentro de transação. */
@@ -176,6 +178,7 @@ export async function checkCoverage(eventId: string) {
     AND NOT EXISTS (SELECT 1 FROM specialist_offer_declines d WHERE d.event_id = ? AND d.specialist_id = r.user_id)`, eventId);
   for (const c of cands) {
     if (!(await partnerActive(c.user_id))) continue;
+    if (!(await partnerTermOk(c.user_id))) continue;
     if (!(await specialistPrefs(c.user_id)).available) continue;
     const needs = await specialistNeeds(c.user_id);
     if (needs && e.need && !needs.includes(e.need)) continue;

@@ -1,7 +1,7 @@
 /** ID ONEMA do especialista (ONEMA-DEV-RT-ID-001): sequência, imutabilidade, formato, visibilidade, pesquisa e indicadores. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { Client, all, loginAs, one, run, setup } from './helpers.ts';
+import { Client, acceptPartnerTerm, all, loginAs, one, run, setup } from './helpers.ts';
 import { exec, getDriver, newMemoryDriver, setDriver } from '../src/db/db.ts';
 import { MIGRATIONS } from '../src/db/migrations.ts';
 import { sealField } from '../src/lib/security.ts';
@@ -29,6 +29,7 @@ async function draft(email: string, cpf: string, corenNumber = '654321') {
   expect((await c.req('POST', '/api/auth/register', { name: 'Enf. Fictícia', email, password: 'SenhaFicticia2026' })).status).toBe(201);
   expect((await c.put('/api/specialist/application', { ...FORM, cpf, corenNumber })).status).toBe(200);
   for (const k of ['FOTO', 'PROVA_VIVA', 'IDENTIDADE', 'COREN', 'DIPLOMA_FRENTE', 'DIPLOMA_VERSO']) expect((await upload(c, k, k === 'PROVA_VIVA' ? PNG : PDF)).statusCode).toBe(200);
+  await acceptPartnerTerm(c);
   return c;
 }
 const onemaOf = async (email: string) => (await one<any>(`SELECT s.id, s.onema_id FROM specialist_applications s JOIN users u ON u.id = s.user_id WHERE u.email = ?`, email))!;
