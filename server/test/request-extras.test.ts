@@ -99,12 +99,16 @@ describe('Solicitação: endereço, anexos, orientação de materiais e validade
     await run(`INSERT INTO partner_training_status (partner_id, journey_state, credentialing_decision, updated_at) VALUES (?, 'CONCLUIDA', 'APTO', ?) ON CONFLICT (partner_id) DO UPDATE SET credentialing_decision = 'APTO'`,
       (await one<any>('SELECT id FROM users WHERE email = ?', emailOf('especialista'))).id, new Date().toISOString());
     expect((await outra.post(`/api/care/specialist/events/${ev.id}/decline`, {})).status).toBe(200);
+    // ONEMA CALL: recusa repetida (fila offline reenviada) não duplica efeitos
+    expect((await outra.post(`/api/care/specialist/events/${ev.id}/decline`, {})).status).toBe(200);
+    expect((await one<any>('SELECT COUNT(*) AS n FROM specialist_offer_declines WHERE event_id = ?', ev.id)).n).toBe(1);
     expect((await outra.get('/api/care/specialist/offers')).body.offers.map((o: any) => o.id)).not.toContain(ev.id);
     expect((await sp.get('/api/care/specialist/offers')).body.offers.map((o: any) => o.id)).toContain(ev.id);
     expect((await sp.put('/api/care/specialist/preferences', { available: false })).body.preferences).toMatchObject({ available: false, soundAlerts: true });
     expect((await sp.get('/api/care/specialist/offers')).body).toMatchObject({ offers: [], available: false });
     expect((await sp.post(`/api/care/specialist/events/${ev.id}/accept`)).body.error.code).toBe('SPECIALIST_UNAVAILABLE');
     expect((await sp.put('/api/care/specialist/preferences', { soundAlerts: false })).body.preferences).toMatchObject({ available: false, soundAlerts: false });
+    expect((await sp.get('/api/care/specialist/offers')).body).toMatchObject({ available: false, soundAlerts: false });
     await sp.put('/api/care/specialist/preferences', { available: true });
     expect((await sp.post(`/api/care/specialist/events/${ev.id}/accept`)).status).toBe(200);
   });

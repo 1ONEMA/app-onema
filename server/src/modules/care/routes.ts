@@ -518,7 +518,7 @@ export async function careRoutes(app: FastifyInstance) {
         FROM care_events e JOIN service_orders o ON o.id = e.order_id LEFT JOIN payout_entries p ON p.event_id = e.id
         WHERE e.specialist_id = ? ORDER BY e.accepted_at DESC LIMIT 100`, a.userId);
     const mine = mineRows.map(({ attention, plan_validated_at, ...m }: any) => ({ ...m, state: eventState({ ...m, attention, plan_validated_at }) }));
-    return { offers, mine, available: prefs.available, rule: 'Aceite livre e recusa sem penalidade. O mesmo enfermeiro não é obrigatório em todos os eventos do pacote.',
+    return { offers, mine, available: prefs.available, soundAlerts: prefs.soundAlerts, rule: 'Aceite livre e recusa sem penalidade. O mesmo enfermeiro não é obrigatório em todos os eventos do pacote.',
       partnerTerm: termOk ? null : { ...(await partnerTermStatus(a.userId)), message: TERM_REQUIRED_MESSAGE } };
   });
 

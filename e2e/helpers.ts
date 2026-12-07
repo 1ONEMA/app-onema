@@ -4,7 +4,11 @@ import { totp } from '../server/src/lib/security.ts';
 export const PASS = 'Onema-Demo-2026';
 export const SHOTS = process.env.SHOTS_DIR ?? 'test-results/shots';
 
-export async function login(page: Page, email: string, password = PASS) {
+/** Chamada de oferta (ONEMA CALL): nos demais testes, é só dispensada (Esc, que não recusa) se cobrir a tela. */
+export const callDialog = (page: Page) => page.getByRole('alertdialog', { name: 'PACIENTE' });
+
+export async function login(page: Page, email: string, password = PASS, opts: { keepCalls?: boolean } = {}) {
+  if (!opts.keepCalls) await page.addLocatorHandler(callDialog(page), async () => { await page.keyboard.press('Escape'); }, { noWaitAfter: true });
   await page.goto('/entrar');
   await page.waitForLoadState('networkidle');
   await page.getByLabel('E-mail').fill(email);
