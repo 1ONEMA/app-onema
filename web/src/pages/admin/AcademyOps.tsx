@@ -19,13 +19,13 @@ export function CredentialingPage() {
         <section className="surface">
           {!data.partners.length ? <Empty title="Nenhum especialista cadastrado." /> : (
             <div className="table-wrap" tabIndex={0}><table><thead><tr><th>Especialista</th><th>Elegível ONEMA ONE</th><th>Jornada</th><th>Conclusão</th><th>Decisão</th><th /></tr></thead>
-              <tbody>{data.partners.map((p: any) => <tr key={p.id}><td>{p.name}<br /><span className="small muted">{p.email}</span></td><td>{p.academy_eligible ? 'Sim' : 'Não'}</td><td>{label(p.journey_state ?? 'NAO_INICIADA')}</td><td>{date(p.completed_at)}</td>
+              <tbody>{data.partners.map((p: any) => <tr key={p.id}><td>{p.onemaIdLabel && <span className="small muted">ID {p.onemaIdLabel} · </span>}{p.name}<br /><span className="small muted">{p.email}</span></td><td>{p.academy_eligible ? 'Sim' : 'Não'}</td><td>{label(p.journey_state ?? 'NAO_INICIADA')}</td><td>{date(p.completed_at)}</td>
                 <td><Badge tone={p.credentialing_decision === 'APTO' ? '' : p.credentialing_decision === 'NAO_APTO' ? 'red' : 'orange'}>{label(p.credentialing_decision ?? 'PENDENTE')}</Badge>{p.decided_at && <div className="small muted">{dateTime(p.decided_at)}</div>}</td>
                 <td>{has('CREDENCIAMENTO', 'ADMIN_ACADEMY') && p.journey_state && <Button className="sm secondary" onClick={() => { setSel(p); setF({ decision: p.credentialing_decision ?? 'PENDENTE', note: '', otherGatesConfirmed: false }); }}>Registrar decisão</Button>}</td></tr>)}</tbody></table></div>
           )}
         </section>
       )}
-      <Dialog open={!!sel} title={`Decisão · ${sel?.name}`} onClose={() => setSel(null)}>
+      <Dialog open={!!sel} title={`Decisão · ${sel?.onemaIdLabel ? `${sel.onemaIdLabel} | ` : ''}${sel?.name}`} onClose={() => setSel(null)}>
         <Field label="Decisão"><select value={f.decision} onChange={(e) => setF({ ...f, decision: e.target.value })}><option value="PENDENTE">Pendente</option><option value="APTO">Apto</option><option value="NAO_APTO">Não apto</option></select></Field>
         <Field label="Justificativa"><textarea value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} /></Field>
         <label className="choice"><input type="checkbox" checked={f.otherGatesConfirmed} onChange={(e) => setF({ ...f, otherGatesConfirmed: e.target.checked })} /><span>Confirmo que os demais requisitos de credenciamento foram verificados (regra formal pendente — P-010).</span></label>
@@ -145,16 +145,27 @@ const CHECK_LABEL: Record<string, string> = { PROVA_VIVA: 'Prova viva (conferên
 const RESULT_LABEL: Record<string, string> = { CONFERIDA: 'Conferida', PENDENTE: 'Pendente', DIVERGENTE: 'Divergente', INDISPONIVEL: 'Consulta indisponível', NAO_ENCONTRADA: 'Inscrição não encontrada', NAO_AUTENTICAVEL: 'Não autenticável' };
 const CAT_LABEL: Record<string, string> = { ENFERMEIRO: 'Enfermeiro(a)', TECNICO_ENFERMAGEM: 'Técnico(a) de enfermagem (incompatível)' };
 
+const PAGE = 50;
+const SITUATION_LABEL: Record<string, string> = { APROVADO: 'Aprovado', PENDENTE: 'Pendente', INATIVO: 'Inativo', RECUSADO: 'Recusado' };
+const EMPTY_SEARCH = { q: '', uf: '', category: '', situation: '', availability: '' };
+const UF_LIST = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
+
 /**
  * Validação documental de parceiros: fila de novos cadastros e revalidações, conferências humanas (prova viva, identidade,
  * inscrição), evidência interna da consulta oficial (só RT/autorizados) e decisões com justificativa.
+ * Painel RT: ID ONEMA antes do nome, pesquisa no servidor e indicadores da rede (ONEMA-DEV-RT-ID-001).
  */
 export function PartnerValidationPage() {
   const { has } = useAuth();
-  const { data, error, loading, reload } = useApi<any>('/api/admin/specialist-applications');
+  const [queue, setQueue] = useState<'TODOS' | 'NOVO' | 'REVALIDACAO'>('TODOS');
+  // Pesquisa feita no servidor: ID ONEMA ("0002" ou "2"), nome (sem acentos) ou número do COREN, com filtros.
+  const [form, setForm] = useState(EMPTY_SEARCH);
+  const [search, setSearch] = useState(EMPTY_SEARCH);
+  const [limit, setLimit] = useState(PAGE);
+  const params = new URLSearchParams({ ...Object.fromEntries(Object.entries(search).filter(([, v]) => v)), ...(queue !== 'TODOS' ? { queue } : {}), limit: String(limit) });
+  const { data, error, loading, reload } = useApi<any>(`/api/admin/specialist-applications?${params}`);
   const act = useSubmit<any>();
   const [sel, setSel] = useState<any>(null);
-  const [queue, setQueue] = useState<'TODOS' | 'NOVO' | 'REVALIDACAO'>('TODOS');
   const [chk, setChk] = useState({ checkKind: 'PROVA_VIVA', result: 'CONFERIDA', source: '', sourceUrl: '', note: '' });
   const [dec, setDec] = useState({ decision: 'APROVADA', note: '' });
   const [evFile, setEvFile] = useState<Record<string, File | null>>({});
@@ -163,7 +174,9 @@ export function PartnerValidationPage() {
   if (error) return <ErrorState error={error} onRetry={reload} />;
   const canDecide = has('CREDENCIAMENTO', 'AVALIADOR_RT', 'ADMIN_ACADEMY');
   const canAttach = has('AVALIADOR_RT', 'CREDENCIAMENTO');
-  const list = data.applications.filter((a: any) => queue === 'TODOS' || a.queue === queue);
+  const list = data.applications;
+  const k = data.counters;
+  const idName = (a: any) => (a.onemaIdLabel ? `${a.onemaIdLabel} | ${a.fullName}` : a.fullName);
   const cur = sel ? data.applications.find((a: any) => a.id === sel) : null;
   async function addCheck() {
     if (await act.run('POST', `/api/admin/specialist-applications/${cur.id}/verifications`, { ...chk, sourceUrl: chk.sourceUrl || undefined, source: chk.source || undefined })) {
@@ -183,17 +196,46 @@ export function PartnerValidationPage() {
       <PageHeader kicker="Credenciamento · RT" title="Validação de parceiros" />
       <p className="small muted">Ativo para atendimento somente com identidade e prova viva conferidas, inscrição confirmada no canal oficial, documentação aprovada e os quatro cursos da integração concluídos (decisão final em Credenciamento). Conferência manual nos portais oficiais — sem raspagem e sem reconhecimento facial. Revalidação após {data.revalidationDays} dias sem atendimento.</p>
       <p className="small">Canais oficiais: {data.officialSources.map((o: any, i: number) => <span key={o.url}>{i ? ' · ' : ''}<a href={o.url} target="_blank" rel="noopener noreferrer">{o.name}</a></span>)}</p>
-      <nav className="pills" aria-label="Fila">{(['TODOS', 'NOVO', 'REVALIDACAO'] as const).map((q) => <button key={q} type="button" className={queue === q ? 'active' : ''} onClick={() => setQueue(q)}>{q === 'TODOS' ? 'Todos' : q === 'NOVO' ? 'Novos cadastros' : 'Revalidação'}</button>)}</nav>
+      {k && (
+        <section className="surface" aria-label="Indicadores da rede">
+          <div className="stats">
+            <div className="stat"><strong>{k.total}</strong><span>Total cadastrados</span></div>
+            <div className="stat"><strong>{k.approved}</strong><span>Aprovados</span></div>
+            <div className="stat"><strong>{k.pending}</strong><span>Pendentes</span></div>
+            <div className="stat"><strong>{k.inactive}</strong><span>Inativos</span></div>
+            <div className="stat"><strong>{k.refused}</strong><span>Recusados (fora do total)</span></div>
+          </div>
+          <p className="small mb0 mt">Entre os {k.approved} aprovados: {k.available} disponíveis e {k.unavailable} indisponíveis.</p>
+        </section>
+      )}
+      <form className="surface" role="search" onSubmit={(e) => { e.preventDefault(); setSearch(form); setLimit(PAGE); setSel(null); }}>
+        <div className="row">
+          <input type="search" placeholder="Pesquisar por ID, nome ou COREN" value={form.q} onChange={(e) => setForm({ ...form, q: e.target.value })} style={{ flex: 1, minWidth: 200 }} aria-label="Pesquisar por ID, nome ou COREN" />
+          <Button type="submit" className="deep">Pesquisar</Button>
+          {Object.values(search).some(Boolean) && <Button type="button" className="ghost" onClick={() => { setForm(EMPTY_SEARCH); setSearch(EMPTY_SEARCH); setLimit(PAGE); }}>Limpar</Button>}
+        </div>
+        <div className="row small mt">
+          <select aria-label="Situação" value={form.situation} onChange={(e) => setForm({ ...form, situation: e.target.value })}><option value="">Todas as situações</option>{Object.entries(SITUATION_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          <select aria-label="Disponibilidade" value={form.availability} onChange={(e) => setForm({ ...form, availability: e.target.value })}><option value="">Qualquer disponibilidade</option><option value="DISPONIVEL">Disponível</option><option value="INDISPONIVEL">Indisponível</option></select>
+          <select aria-label="UF do COREN" value={form.uf} onChange={(e) => setForm({ ...form, uf: e.target.value })}><option value="">UF do COREN</option>{UF_LIST.map((u) => <option key={u} value={u}>{u}</option>)}</select>
+          <select aria-label="Categoria" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}><option value="">Categoria</option>{Object.entries(CAT_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+        </div>
+      </form>
+      <nav className="pills" aria-label="Fila">{(['TODOS', 'NOVO', 'REVALIDACAO'] as const).map((q) => <button key={q} type="button" className={queue === q ? 'active' : ''} onClick={() => { setQueue(q); setLimit(PAGE); }}>{q === 'TODOS' ? 'Todos' : q === 'NOVO' ? 'Novos cadastros' : 'Revalidação'}</button>)}</nav>
       <Alert error={act.error} success={msg} />
-      {!list.length ? <Empty title="Nenhum cadastro nesta fila." /> : (
+      {loading && <p className="small muted">Carregando…</p>}
+      {!list.length ? <Empty title={Object.values(search).some(Boolean) ? 'Nenhum cadastro encontrado.' : 'Nenhum cadastro nesta fila.'} /> : (<>
+        <p className="small muted">Mostrando {list.length} de {data.total} cadastro(s).</p>
         <ul className="list">{list.map((a: any) => (
           <li key={a.id}>
-            <div className="row between"><button type="button" className="linklike" onClick={() => { setSel(sel === a.id ? null : a.id); setMsg(null); }}><strong>{a.fullName}</strong></button>
-              <span><Badge tone={APP_STATUS[a.status]?.tone ?? 'dark'}>{APP_STATUS[a.status]?.label ?? a.status}</Badge> <Badge tone="blue">{a.partnerStateLabel}</Badge></span></div>
+            <div className="row between"><button type="button" className="linklike" onClick={() => { setSel(sel === a.id ? null : a.id); setMsg(null); }}><strong>{idName(a)}</strong></button>
+              <span><Badge tone={APP_STATUS[a.status]?.tone ?? 'dark'}>{APP_STATUS[a.status]?.label ?? a.status}</Badge> <Badge tone="blue">{a.partnerStateLabel}</Badge>{a.available != null && <> <Badge tone={a.available ? '' : 'dark'}>{a.available ? 'Disponível' : 'Indisponível'}</Badge></>}</span></div>
             <div className="small muted">{CAT_LABEL[a.professionalCategory] ?? 'Categoria não informada'} · COREN-{a.corenUf} {a.corenNumber} · atua em {a.states.join(', ') || '—'} · {a.reviewReason === 'INICIAL' ? 'cadastro novo' : `revisão: ${a.reviewReason}`}{a.nextRevalidationAt ? ` · revalidar até ${date(a.nextRevalidationAt)}` : ''}</div>
             <div className="row small">{a.requiredChecks.map((c: any) => <Badge key={c.kind} tone={c.result === 'CONFERIDA' ? '' : c.result === 'PENDENTE' ? 'orange' : 'red'}>{CHECK_LABEL[c.kind].split(' (')[0]}: {RESULT_LABEL[c.result]}</Badge>)}</div>
             {sel === a.id && (
               <div className="mt flow">
+                {a.onemaIdLabel && <div><strong>ID ONEMA {a.onemaIdLabel}</strong> <span className="small muted">· uso interno (o Coren continua sendo a referência profissional)</span></div>}
+                {a.corenDuplicates?.length > 0 && <div className="small danger">Atenção: o mesmo COREN ({a.corenUf} {a.corenNumber}) aparece em outro cadastro{a.corenDuplicates[0] ? ` (ID ${a.corenDuplicates.join(', ')})` : ''}. Confira antes de decidir.</div>}
                 <div className="small">CPF {a.cpf} · {a.phone} · {a.email} · regiões: {a.regions} · áreas: {a.needs.join(', ')}</div>
                 {a.address && <div className="small">Endereço: {a.address.street}, {a.address.noNumber ? 's/nº' : a.address.number}{a.address.complement ? ` – ${a.address.complement}` : ''} · {a.address.district} · {a.address.city}/{a.address.uf} · CEP {a.address.cep}</div>}
                 {a.categoryIncompatible && <div className="small danger">Categoria "{a.professionalCategory}" incompatível: a rede é somente de Enfermeiras(os). Revisão do RT.</div>}
@@ -240,7 +282,8 @@ export function PartnerValidationPage() {
             )}
           </li>
         ))}</ul>
-      )}
+        {data.total > list.length && <Button className="secondary" busy={loading} onClick={() => setLimit(limit + PAGE)}>Mostrar mais</Button>}
+      </>)}
     </>
   );
 }

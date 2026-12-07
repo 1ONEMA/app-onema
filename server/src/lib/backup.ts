@@ -152,6 +152,10 @@ export async function restoreDatabase(dump: Dump) {
       }
       rows += data.length;
     }
+    // ID ONEMA: a sequência nunca volta atrás (números não são reutilizados) e fica acima do maior ID restaurado.
+    if (order.includes('specialist_applications')) {
+      await one(`SELECT setval('specialist_onema_id_seq', GREATEST(COALESCE((SELECT MAX(onema_id) FROM specialist_applications), 0) + 1, nextval('specialist_onema_id_seq')), false)`);
+    }
     return { tables: order.length, rows };
   });
 }
