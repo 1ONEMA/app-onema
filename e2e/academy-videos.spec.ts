@@ -23,6 +23,6 @@ test('envio em lote dos vídeos das aulas', async ({ page }, info) => {
   await expect(sec.getByRole('button', { name: /Enviar e mandar para o RT \(1 vídeo\)/ })).toBeEnabled();
   await expect(sec).toContainText(/AULA 2\.mov: vídeo \.MOV/);
   await sec.getByRole('button', { name: /Enviar e mandar para o RT/ }).click();
-  await expect(sec.getByText(/Vídeos enviados e versão enviada para o RT/)).toBeVisible({ timeout: 30_000 });
-  await expect(sec.getByText('Em revisão do RT')).toBeVisible();
+  await expect(sec.getByText(/Vídeos enviados\./)).toBeVisible({ timeout: 30_000 });
+  await expect(sec.getByText('Aguardando liberação', { exact: true })).toBeVisible();
 });

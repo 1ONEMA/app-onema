@@ -19,7 +19,7 @@ test('chamada de oferta: uma vez por oferta, Aceitar abre a oferta, Decline recu
   await page.route('**/api/care/specialist/events/*/accept', (r) => { accepts++; return r.fulfill({ json: { ok: true } }); });
 
   await login(page, 'especialista.one.demo@exemplo.test', PASS, { keepCalls: true });
-  await page.waitForURL(/academy/);
+  await page.waitForURL(/especialista\/painel/);
   const call = callDialog(page);
 
   // 1. Oferta nova → chamada V2: só PACIENTE / Chamando..., foco no Aceitar, controle de som
