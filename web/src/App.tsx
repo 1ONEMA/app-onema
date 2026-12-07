@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { Layout } from './Layout';
+import { Layout, useProfile } from './Layout';
 import { useAuth, type Role } from './lib/auth';
 import { Loading } from './ui/ui';
 import { ForgotPage, LoginPage, RegisterPage, ResetPage } from './pages/auth/AuthPages';
@@ -42,6 +42,9 @@ import { SpecialistReviewsPage } from './pages/care/SpecialistPanel';
 import { PopsLibraryPage } from './pages/pops/PopsPages';
 import { MyFollowupPage, SpecialistLifeScorePage } from './pages/lifescore/LifeScorePages';
 import { CoverageGate } from './ui/CoverageGate';
+import { WellbeingPage } from './pages/public/WellbeingPage';
+import { PatientHome } from './pages/care/PatientHome';
+import { MyVisitsPage, SpecialistAgendaPage, SpecialistDashboardPage, SpecialistHome } from './pages/care/SpecialistScreens';
 import { PatientTeleEpisodePage, PatientTeleListPage, SpecialistTeleEpisodePage, SpecialistTeleListPage } from './pages/tele/TelePages';
 
 function RequireAuth({ children, roles }: { children: ReactNode; roles?: Role[] }) {
@@ -56,16 +59,41 @@ function RequireAuth({ children, roles }: { children: ReactNode; roles?: Role[] 
   return <Layout>{children}</Layout>;
 }
 
-/** Destino após o login: área principal do perfil. */
+/** Destino após o login sem ?voltar= (Ajustes de Telas 29/11/2026): paciente em Minha Saúde, especialista em Meu Painel. */
 function RoleHome() {
   const { me, loading, has, isAdmin } = useAuth();
   if (loading) return <main className="page"><Loading /></main>;
   if (!me?.user) return <Navigate to="/entrar" replace />;
   if (has('PACIENTE')) return <Navigate to="/minha-onema" replace />;
-  if (has('ESPECIALISTA')) return <Navigate to="/academy" replace />;
+  if (has('ESPECIALISTA')) return <Navigate to="/especialista/painel" replace />;
   if (has('OPERADOR_CENTRAL', 'ADMIN_PRIME', 'FINANCEIRO', 'AVALIADOR_RT', 'AUDITOR')) return <Navigate to="/central" replace />;
   if (isAdmin) return <Navigate to="/admin" replace />;
   return <Navigate to="/conta" replace />;
+}
+
+/** Rota pedida na abertura do app (antes de qualquer navegação interna). */
+const LAUNCH_PATH = typeof window !== 'undefined' ? window.location.pathname + window.location.search + window.location.hash : '';
+let launchHandled = false;
+const ENTRY: Record<string, string | null> = { visitante: '/bem-estar', paciente: '/minha-onema', especialista: '/especialista/painel', equipe: null };
+
+/**
+ * Início por perfil. Na abertura do app instalado (PWA) sem destino solicitado, entra na tela do perfil
+ * (visitante → Bem-estar; paciente → Minha Saúde; especialista → Meu Painel). Links diretos e o toque em Início
+ * não são redirecionados. No navegador, "/" continua sendo a página inicial.
+ */
+function HomeSwitch() {
+  const { loading } = useAuth();
+  const profile = useProfile();
+  if (loading) return <Loading />;
+  if (!launchHandled) {
+    launchHandled = true;
+    const standalone = typeof window !== 'undefined' && (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as any).standalone === true);
+    const entry = ENTRY[profile];
+    if (standalone && LAUNCH_PATH === '/' && entry) return <Navigate to={entry} replace />;
+  }
+  if (profile === 'paciente') return <PatientHome />;
+  if (profile === 'especialista') return <SpecialistHome />;
+  return <HomePage />;
 }
 
 /** Link de indicação (?indicacao=CÓDIGO): guardado no aparelho até o cadastro. */
@@ -83,7 +111,8 @@ export default function App() {
     <>
     <Splash />
     <Routes>
-      <Route path="/" element={<Layout><HomePage /></Layout>} />
+      <Route path="/" element={<Layout><HomeSwitch /></Layout>} />
+      <Route path="/bem-estar" element={<Layout><WellbeingPage /></Layout>} />
       <Route path="/inicio" element={<RoleHome />} />
       <Route path="/plataforma" element={<Layout><PlatformPage /></Layout>} />
       <Route path="/especialista" element={<Layout><SpecialistPage /></Layout>} />
@@ -91,6 +120,9 @@ export default function App() {
       <Route path="/especialista/atendimentos/:id/lifescore" element={<RequireAuth roles={['ESPECIALISTA']}><SpecialistLifeScorePage /></RequireAuth>} />
       <Route path="/acompanhamento" element={<RequireAuth roles={['PACIENTE']}><MyFollowupPage /></RequireAuth>} />
       <Route path="/pops" element={<RequireAuth roles={['ESPECIALISTA', 'AVALIADOR_RT']}><PopsLibraryPage /></RequireAuth>} />
+      <Route path="/especialista/painel" element={<RequireAuth roles={['ESPECIALISTA']}><SpecialistDashboardPage /></RequireAuth>} />
+      <Route path="/especialista/agenda" element={<RequireAuth roles={['ESPECIALISTA']}><SpecialistAgendaPage /></RequireAuth>} />
+      <Route path="/especialista/atendimentos" element={<RequireAuth roles={['ESPECIALISTA']}><MyVisitsPage /></RequireAuth>} />
       <Route path="/especialista/avaliacoes" element={<RequireAuth roles={['ESPECIALISTA']}><SpecialistReviewsPage /></RequireAuth>} />
       <Route path="/especialista/repasses" element={<RequireAuth roles={['ESPECIALISTA']}><MyPayoutsPage /></RequireAuth>} />
       <Route path="/especialista/candidatura" element={<RequireAuth><ApplicationPage /></RequireAuth>} />

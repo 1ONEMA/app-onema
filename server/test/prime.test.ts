@@ -72,7 +72,10 @@ describe('Adesão', () => {
   it('A01: sem PRIME e após cancelamento o paciente mantém acesso à Minha ONEMA e registros', async () => {
     const c = await patient();
     expect((await c.get('/api/prime/hub')).status).toBe(200);
+    expect((await c.get('/api/prime/status')).body).toEqual({ active: false }); // selo PRIME do cabeçalho
+    expect((await new Client(app).get('/api/prime/status')).status).toBe(401);
     await subscribe(c);
+    expect((await c.get('/api/prime/status')).body).toEqual({ active: true });
     await c.post('/api/prime/subscriptions/current/cancel', {}, true);
     const hub = await c.get('/api/prime/hub');
     expect(hub.status).toBe(200);

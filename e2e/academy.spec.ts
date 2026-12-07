@@ -4,6 +4,9 @@ import { login, shot } from './helpers';
 test('especialista: pagamento sandbox, matrícula, aulas, atividade e avaliação C01', async ({ page }, info) => {
   test.skip(info.project.name !== 'desktop', 'fluxo com dados compartilhados executado uma vez');
   await login(page, 'especialista.demo@exemplo.test');
+  // Entrada da especialista (Ajustes de Telas 29/11/2026): Meu Painel, com o atalho para a Academy enquanto está em habilitação.
+  await expect(page).toHaveURL(/especialista\/painel/);
+  await page.getByRole('link', { name: /ONEMA Academy/ }).first().click();
   await expect(page).toHaveURL(/academy/);
   await shot(page, 'academy-entrada', info.project.name);
   await page.getByRole('button', { name: /Gerar pedido de R\$ 29,90/ }).click();

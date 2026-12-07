@@ -58,7 +58,7 @@ test('paciente, especialista e Central: jornada completa com evidências', async
   await area.getByRole('button', { name: 'Tentar outro CEP' }).click();
   await passCoverage(page);
   await expect(page.getByRole('heading', { name: 'Entre ou crie sua conta para começar' })).toBeVisible();
-  await page.getByRole('link', { name: 'Entrar' }).last().click();
+  await page.locator('#conteudo').getByRole('link', { name: 'Entrar' }).last().click();
   await page.getByLabel('E-mail').fill(p === 'mobile' ? 'responsavel.demo@exemplo.test' : 'paciente.demo@exemplo.test');
   await page.getByLabel('Senha').fill('Onema-Demo-2026');
   await page.getByRole('button', { name: 'Entrar' }).click();
@@ -101,7 +101,7 @@ test('paciente, especialista e Central: jornada completa com evidências', async
   const sctx = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 1366, height: 900 }, locale: 'pt-BR' });
   const sp = await sctx.newPage();
   await login(sp, 'especialista.one.demo@exemplo.test');
-  await sp.waitForURL(/academy/);
+  await sp.waitForURL(/especialista\/painel/);
   await sp.goto('/especialista');
   await expect(sp.getByRole('heading', { name: 'Ofertas disponíveis' })).toBeVisible();
   await expect(sp.getByText('R$ 170,00').first()).toBeVisible();

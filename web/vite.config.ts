@@ -16,7 +16,8 @@ function serviceWorker(): Plugin {
     configResolved(c) { outDir = c.build.outDir; },
     writeBundle(_opts, bundle) {
       const files = Object.keys(bundle).filter((f) => !f.endsWith('.map') && f !== 'sw.js' && !f.endsWith('.html'));
-      const extra = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/logo-onema-saude.png', '/favicon.ico'];
+      const extra = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/logo-onema-saude.png', '/favicon.ico',
+        ...['home', 'heart', 'talk', 'shield', 'wallet', 'list', 'specialist', 'calendar'].map((n) => `/icons/nav/${n}.png`)];
       const version = `${Date.now().toString(36)}`;
       const tpl = fs.readFileSync(path.resolve(__dirname, 'src/sw-template.js'), 'utf8');
       const sw = tpl.replace('__SW_VERSION__', version).replace('__PRECACHE__', JSON.stringify([...extra, ...files.map((f) => `/${f}`)]));

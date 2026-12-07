@@ -585,6 +585,12 @@ export async function primeRoutes(app: FastifyInstance) {
     };
   });
 
+  /** Selo PRIME do cabeçalho: somente se o direito de acesso estiver ativo (sem expor detalhes da assinatura). */
+  app.get('/api/prime/status', async (req) => {
+    const a = patient(req);
+    return { active: (await benefitState(await latestSubscription(a.userId))).active };
+  });
+
   // ---- Minha ONEMA: somente eventos reais registrados ----
   app.get('/api/prime/hub', async (req) => {
     const a = patient(req);

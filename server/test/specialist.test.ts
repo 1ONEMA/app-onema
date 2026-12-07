@@ -99,6 +99,8 @@ describe('Candidatura ONEMA ONE', () => {
     const again = new Client(app); await again.login('ana.candidata@exemplo.test', 'SenhaFicticia2026');
     expect((await again.get('/api/care/specialist/offers')).body.error.code).toBe('NOT_CREDENTIALED');
     expect((await again.get('/api/care/specialist/summary')).body).toMatchObject({ eligible: false, credentialing: 'PENDENTE' });
+    // Agenda/Meu Painel/Início leem o histórico sem exigir credenciamento: vazio enquanto não houver atendimento aceito.
+    expect((await again.get('/api/care/specialist/my-events')).body).toEqual({ mine: [] });
   });
 
   it('anônimo não envia candidatura; quem já é especialista credenciado continua recebendo ofertas', async () => {

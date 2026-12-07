@@ -31,7 +31,7 @@ export function AccountPage() {
           )}
           <hr className="divider" />
           <p className="small muted">Seus dados são tratados conforme o Aviso de Privacidade da ONEMA SAÚDE. Para exercer direitos previstos na LGPD, utilize o canal oficial informado pela ONEMA.</p>
-          <Button className="ghost" onClick={async () => { await logout(); nav('/entrar', { replace: true }); }}>Sair da conta</Button>
+          <Button className="ghost" onClick={async () => { await logout(); nav('/', { replace: true }); /* volta à experiência de visitante */ }}>Sair da conta</Button>
         </section>
         <section className="surface">
           <h2>Alterar senha</h2>
