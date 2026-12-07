@@ -34,6 +34,7 @@ import { RequestFlow } from './pages/care/RequestFlow';
 import { MyOrdersPage, RequestDetailPage } from './pages/care/OrdersPages';
 import { CentralPage } from './pages/central/CentralPage';
 import { Splash } from './ui/Splash';
+import { OfferCall } from './ui/OfferCall';
 import { InstitutionalPage } from './pages/public/InstitutionalPage';
 import { ReportSharesPage, WalletPage } from './pages/care/WalletPage';
 import { ReportPage } from './pages/public/ReportPage';
@@ -49,7 +50,7 @@ function RequireAuth({ children, roles }: { children: ReactNode; roles?: Role[] 
   const loc = useLocation();
   if (loading) return <main className="page"><Loading /></main>;
   if (error && !me) return <main className="page"><OfflineAware message={error} /></main>;
-  if (!me?.user) return <Navigate to={`/entrar?voltar=${encodeURIComponent(loc.pathname + loc.search)}`} replace />;
+  if (!me?.user) return <Navigate to={`/entrar?voltar=${encodeURIComponent(loc.pathname + loc.search + loc.hash)}`} replace />;
   if (roles && !has(...roles)) {
     return <Layout><div className="surface state"><h2>Acesso não permitido</h2><p>Seu perfil não tem acesso a esta área.</p></div></Layout>;
   }
@@ -82,6 +83,7 @@ export default function App() {
   return (
     <>
     <Splash />
+    <OfferCall />
     <Routes>
       <Route path="/" element={<Layout><HomePage /></Layout>} />
       <Route path="/inicio" element={<RoleHome />} />
