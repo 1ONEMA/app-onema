@@ -4,6 +4,8 @@ import { useAuth } from '../../lib/auth';
 import { dateTime, label } from '../../lib/format';
 import { useApi, useSubmit } from '../../lib/hooks';
 import { uploadInParts } from '../../lib/upload';
+import type { ApiError } from '../../lib/api';
+import { approveVersion, releaseVersion } from './releaseVersion';
 import { Alert, Badge, Button, ErrorState, Field, Loading, PageHeader, Pending } from '../../ui/ui';
 
 const tone = (s: string) => (s === 'PUBLISHED' || s === 'APPROVED' ? '' : s === 'IN_REVIEW' ? 'orange' : 'dark');
@@ -139,12 +141,21 @@ export function VersionEditor() {
   const [f, setF] = useState<any>(null);
   const [note, setNote] = useState('');
   const [ok, setOk] = useState<string | null>(null);
+  const [releasing, setReleasing] = useState(false);
   useEffect(() => { if (data) setF({ title: data.version.title, objectives: data.version.objectives ?? '', activityRequired: data.version.activity_required, workloadText: data.version.workload_text ?? '' }); }, [data]);
   if (loading && !data) return <Loading />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
   const v = data.version;
   const editable = v.state === 'DRAFT' && has('GESTOR_CONTEUDO', 'ADMIN_ACADEMY');
   const doAction = async (path: string, body: any = {}, msg: string) => { setOk(null); if (await action.run('POST', `/api/admin/academy/course-versions/${id}/${path}`, body)) { setOk(msg); reload(); } };
+  // Aprovação RT (com confirmação quando o próprio RT enviou o conteúdo) e, se pedido, publicação em seguida.
+  const runRelease = async (publish: boolean) => {
+    setOk(null); action.setError(null); setReleasing(true);
+    try {
+      const done = publish ? await releaseVersion(id!, 'IN_REVIEW') : await approveVersion(id!);
+      if (done) { setOk(publish ? 'Versão aprovada e publicada: as aulas já valem para os alunos.' : 'Versão e vídeos aprovados. Falta publicar (Admin Academy).'); reload(); }
+    } catch (e) { action.setError(e as ApiError); } finally { setReleasing(false); }
+  };
   return (
     <>
       <PageHeader kicker={`${v.code} · versão ${v.version}`} title={v.title} back={{ to: '/admin/conteudo', label: 'Catálogo' }}><Badge tone={tone(v.state)}>{label(v.state)}</Badge></PageHeader>
@@ -154,7 +165,8 @@ export function VersionEditor() {
       <div className="row" style={{ marginBottom: 16 }}>
         {v.state === 'DRAFT' && has('GESTOR_CONTEUDO', 'ADMIN_ACADEMY') && <Button className="deep" busy={action.busy} onClick={() => doAction('submit', {}, 'Enviado para revisão do RT.')}>Enviar para revisão RT</Button>}
         {v.state === 'IN_REVIEW' && has('AVALIADOR_RT') && <>
-          <Button className="green" busy={action.busy} onClick={() => doAction('approve', {}, 'Versão e vídeos aprovados. Falta publicar (Admin Academy).')}>Aprovar versão e vídeos (RT)</Button>
+          <Button className="green" busy={releasing} disabled={action.busy} onClick={() => runRelease(false)}>Aprovar versão e vídeos (RT)</Button>
+          {has('ADMIN_ACADEMY') && <Button className="deep" busy={releasing} disabled={action.busy} onClick={() => runRelease(true)}>Aprovar e publicar agora</Button>}
           <input type="text" placeholder="Motivo da devolução" value={note} onChange={(e) => setNote(e.target.value)} style={{ maxWidth: 320 }} />
           <Button className="ghost" busy={action.busy} onClick={() => doAction('reject', { note }, 'Devolvida para rascunho.')}>Devolver</Button></>}
         {v.state === 'APPROVED' && has('ADMIN_ACADEMY') && <Button className="deep" busy={action.busy} onClick={() => doAction('publish', {}, 'Versão publicada para novas vinculações.')}>Publicar</Button>}
