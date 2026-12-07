@@ -10,6 +10,7 @@ import { AppError, badRequest, conflict, forbidden, notFound, unprocessable } fr
 import { hashObj, nowIso, sha256, uid } from '../../lib/util.ts';
 import { chunkKey, deleteObjects, MEDIA_CHUNK_BYTES, putObject } from '../../lib/storage.ts';
 import { computeJourney, refreshJourneyCompletion } from './core.ts';
+import { canSeeOnemaId, formatOnemaId } from '../specialist/onema-id.ts';
 import { signedMediaUrl, verifyMedia } from './routes.ts';
 
 const READERS = ['GESTOR_CONTEUDO', 'AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'] as const;
@@ -730,12 +731,14 @@ export async function academyAdminRoutes(app: FastifyInstance) {
 
   // ---- Credenciamento: projeção + decisão humana (ACA-T043/T044) ----
   app.get('/api/admin/academy/training-status', async (req) => {
-    requireRoles(req, ['CREDENCIAMENTO', 'ADMIN_ACADEMY', 'AUDITOR']);
-    return {
-      partners: await all(`SELECT u.id, u.name, u.email, u.academy_eligible, p.journey_state, p.completed_at, p.credentialing_decision, p.decided_at, p.decision_note
+    const a = requireRoles(req, ['CREDENCIAMENTO', 'ADMIN_ACADEMY', 'AUDITOR']);
+    const showId = canSeeOnemaId(a.roles);
+    const rows = await all<any>(`SELECT u.id, u.name, u.email, u.academy_eligible, p.journey_state, p.completed_at, p.credentialing_decision, p.decided_at, p.decision_note, sa.onema_id
                      FROM users u JOIN user_roles r ON r.user_id = u.id AND r.role = 'ESPECIALISTA'
-                     LEFT JOIN partner_training_status p ON p.partner_id = u.id ORDER BY u.name`),
-    };
+                     LEFT JOIN partner_training_status p ON p.partner_id = u.id
+                     LEFT JOIN specialist_applications sa ON sa.user_id = u.id ORDER BY u.name`);
+    // ID ONEMA (uso interno): só para perfis autorizados; nunca sai em APIs do parceiro/paciente.
+    return { partners: rows.map(({ onema_id, ...p }) => (showId ? { ...p, onemaIdLabel: formatOnemaId(onema_id) } : p)) };
   });
   app.post('/api/admin/academy/training-status/:id/decision', async (req) => {
     const a = requireRoles(req, ['CREDENCIAMENTO', 'ADMIN_ACADEMY']);

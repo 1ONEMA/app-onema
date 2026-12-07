@@ -1844,4 +1844,46 @@ ALTER TABLE users ADD COLUMN address_sealed TEXT;
 ALTER TABLE academy_activities ADD COLUMN content_json TEXT;
 ALTER TABLE academy_activity_steps ADD COLUMN content_json TEXT;
 ` },
+  { name: '031_specialist_onema_id', sql: `
+-- 031: ID ONEMA do especialista (ONEMA-DEV-RT-ID-001, 01/12/2026): número interno sequencial, único e imutável,
+-- gerado no envio da candidatura (antes da aprovação do RT; não autoriza atendimento). Visível só ao RT/administração.
+-- A chave técnica (id) continua sendo o vínculo com atendimentos, documentos, avaliações e financeiro.
+ALTER TABLE specialist_applications ADD COLUMN onema_id BIGINT;
+CREATE UNIQUE INDEX uq_specialist_application_onema_id ON specialist_applications(onema_id);
+-- Sequência atômica (nunca MAX+1). Lacunas por falha/cancelamento são aceitas; números não são reutilizados.
+CREATE SEQUENCE specialist_onema_id_seq AS BIGINT START WITH 1 MINVALUE 1 NO CYCLE;
+REVOKE ALL ON SEQUENCE specialist_onema_id_seq FROM PUBLIC;
+
+-- Migração única: cadastros já enviados (não rascunhos) em ordem de criação, desempate pela chave primária.
+WITH ordered AS (
+  SELECT id, ROW_NUMBER() OVER (ORDER BY created_at, id) AS n FROM specialist_applications WHERE status <> 'RASCUNHO'
+)
+UPDATE specialist_applications s SET onema_id = o.n FROM ordered o WHERE s.id = o.id;
+-- Trilha de auditoria da migração (um registro por cadastro preenchido) e histórico interno do cadastro.
+INSERT INTO audit_events (id, actor_id, action, subject_type, subject_id, meta_json, occurred_at)
+  SELECT gen_random_uuid()::text, NULL, 'SPECIALIST_ONEMA_ID_ASSIGNED', 'specialist_application', id,
+    '{"onemaId":"' || lpad(onema_id::text, greatest(4, length(onema_id::text)), '0') || '","source":"migracao_031"}', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+  FROM specialist_applications WHERE onema_id IS NOT NULL;
+INSERT INTO partner_application_events (id, application_id, actor_id, action, note, review_reason, created_at)
+  SELECT gen_random_uuid()::text, id, NULL, 'ID_ONEMA_GERADO', 'ID ONEMA ' || lpad(onema_id::text, greatest(4, length(onema_id::text)), '0') || ' atribuído na migração dos cadastros existentes.', NULL,
+    to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
+  FROM specialist_applications WHERE onema_id IS NOT NULL;
+-- A sequência continua acima do maior ID atribuído.
+SELECT setval('specialist_onema_id_seq', COALESCE((SELECT MAX(onema_id) FROM specialist_applications), 0) + 1, false);
+
+-- Proteção no banco: o ID nunca muda depois de atribuído; qualquer cadastro que sai do rascunho recebe o próximo número.
+CREATE OR REPLACE FUNCTION onema_specialist_id_guard() RETURNS trigger LANGUAGE plpgsql SET search_path = public, pg_temp AS $fn$
+BEGIN
+  IF TG_OP = 'UPDATE' AND OLD.onema_id IS NOT NULL AND NEW.onema_id IS DISTINCT FROM OLD.onema_id THEN
+    RAISE EXCEPTION 'onema_id is immutable';
+  END IF;
+  IF NEW.onema_id IS NULL AND NEW.status <> 'RASCUNHO' THEN
+    NEW.onema_id := nextval('specialist_onema_id_seq');
+  END IF;
+  RETURN NEW;
+END $fn$;
+CREATE TRIGGER specialist_onema_id_guard BEFORE INSERT OR UPDATE ON specialist_applications FOR EACH ROW EXECUTE FUNCTION onema_specialist_id_guard();
+ALTER TABLE specialist_applications ADD CONSTRAINT specialist_applications_onema_id_required CHECK (status = 'RASCUNHO' OR onema_id IS NOT NULL);
+ALTER TABLE specialist_applications ADD CONSTRAINT specialist_applications_onema_id_positive CHECK (onema_id IS NULL OR onema_id > 0);
+` },
 ];
