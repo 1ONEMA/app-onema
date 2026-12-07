@@ -23,6 +23,7 @@ import { requestExtrasRoutes } from './modules/care/request-extras.ts';
 import { specialistPanelRoutes } from './modules/care/specialist-panel.ts';
 import { karyRoutes } from './modules/kary/routes.ts';
 import { specialistRoutes } from './modules/specialist/routes.ts';
+import { partnerTermRoutes } from './modules/specialist/partner-term.ts';
 import { cafeRoutes } from './modules/cafe/routes.ts';
 import { asaasWebhookRoutes } from './modules/payments/asaas-webhook.ts';
 import { visitRoutes } from './modules/care/visit.ts';
@@ -132,6 +133,7 @@ export async function buildApp(opts: { serveWeb?: boolean; trustProxy?: boolean 
   await app.register(careAdminRoutes);
   await app.register(karyRoutes);
   await app.register(specialistRoutes);
+  await app.register(partnerTermRoutes);
   await app.register(cafeRoutes);
   await app.register(asaasWebhookRoutes);
   await app.register(visitRoutes);

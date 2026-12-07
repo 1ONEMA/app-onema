@@ -25,6 +25,7 @@ import { dailyEnabled } from '../../lib/daily.ts';
 import { closeVideo, maxCallMinutes, openVideo, roomName } from './video.ts';
 import { emailUser } from '../../lib/user-email.ts';
 import { evolutionAiEnabled, FAILURE_TEXT, organizeDictation } from '../care/evolution-ai.ts';
+import { acceptedTermSnapshot, partnerTermOk, termRequired } from '../specialist/partner-term.ts';
 import {
   EMPTY_TELE_NOTE, JOIN_EARLY_MS, MODALITIES, MODALITY_LABEL, NO_SHOW_POLICY, OFFER_HOURS, RETURN_WINDOW_DAYS, STATUS_LABEL, TELE_CONSENT_PURPOSE,
   TELE_CONSENT_VERSION, TELE_PROTOCOL_VERSION, TeleNoteSchema, TOKEN_TTL_MS, URGENCY_GUIDANCE, pricingDecision, ONLINE_CATALOG_CODE,
@@ -272,14 +273,16 @@ export async function teleRoutes(app: FastifyInstance) {
     const { id } = parse(idParam, req.params);
     const a = requireRoles(req, ['ESPECIALISTA']);
     if (!await credentialed(a.userId)) throw forbidden('Seu perfil ainda não foi credenciado pela Central ONEMA.', 'NOT_CREDENTIALED');
+    if (!await partnerTermOk(a.userId)) throw termRequired();
     const cur = await one<any>('SELECT * FROM tele_episodes WHERE id = ?', id);
     if (cur) await sweep(cur);
     return await tx(async () => {
       const { e } = await load(req, id, ['OFERTA'], true);
       if (e.patient_id === a.userId) throw forbidden();
       const now = nowIso();
-      const r = await run(`UPDATE tele_episodes SET status = 'ACEITO', professional_id = ?, accepted_at = ?, offered_to = NULL, updated_at = ?
-        WHERE id = ? AND status = 'OFERTADO' AND (offered_to = ? OR offered_to IS NULL)`, a.userId, now, now, id, a.userId);
+      const term = await acceptedTermSnapshot(a.userId);
+      const r = await run(`UPDATE tele_episodes SET status = 'ACEITO', professional_id = ?, accepted_at = ?, offered_to = NULL, updated_at = ?, partner_term_version = ?
+        WHERE id = ? AND status = 'OFERTADO' AND (offered_to = ? OR offered_to IS NULL)`, a.userId, now, now, term?.version ?? null, id, a.userId);
       if (!r.changes) throw conflict('TELE_OFFER_TAKEN', 'Esta oferta não está mais disponível.');
       await audit({ actorId: a.userId, action: 'TELE_STATUS', subjectType: 'tele_episode', subjectId: id, correlationId: req.correlationId, meta: { from: 'OFERTADO', to: 'ACEITO' } });
       await notify(e.patient_id, 'ESSENCIAL', 'Teleatendimento: enfermeira confirmada', 'Uma enfermeira ONEMA confirmou seu teleatendimento. Abra o app para ver o horário.');

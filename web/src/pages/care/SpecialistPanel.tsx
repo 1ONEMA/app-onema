@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApi, useSubmit } from '../../lib/hooks';
 import { money } from '../../lib/format';
@@ -6,21 +6,12 @@ import { api } from '../../lib/api';
 import { prepareUpload } from '../../lib/files';
 import { Alert, Badge, Button, ErrorState, Loading } from '../../ui/ui';
 import { emitPhotoChanged } from '../../lib/photo-events';
+import { PartnerTermBanner } from './PartnerTerm';
+import { AVAILABILITY_EVENT, CallSoundControl } from '../../ui/OfferCall';
 
 const JOURNEY: Record<string, string> = { NAO_INICIADA: 'Jornada de integração não iniciada', EM_ANDAMENTO: 'Jornada de integração em andamento', CONCLUIDA: 'Jornada de integração concluída' };
 const WHEN: Record<string, string> = { AGORA: 'Agora', HOJE: 'Hoje', PROXIMOS_DIAS: 'Próximos dias', AGENDAR: '' };
 const TW: Record<string, string> = { MANHA: 'manhã', TARDE: 'tarde', NOITE: 'noite', QUALQUER: 'qualquer horário' };
-
-/** Bipe curto pelo navegador (sem arquivo de áudio). Só toca com a área aberta; não há alarme com o app fechado. */
-export function beep() {
-  try {
-    const Ctx = (window as any).AudioContext ?? (window as any).webkitAudioContext;
-    const ctx = new Ctx(); const o = ctx.createOscillator(); const g = ctx.createGain();
-    o.type = 'sine'; o.frequency.value = 880; g.gain.value = 0.15; o.connect(g); g.connect(ctx.destination);
-    o.start(); o.frequency.setValueAtTime(660, ctx.currentTime + 0.18); o.stop(ctx.currentTime + 0.4);
-    setTimeout(() => ctx.close?.(), 600);
-  } catch { /* navegador sem áudio */ }
-}
 
 /**
  * Painel da especialista ativa e apta: Academy, Meu Financeiro, Habilitações e Oportunidades,
@@ -30,32 +21,22 @@ export function SpecialistPanel({ offers, onOffersChange }: { offers: any; onOff
   const { data, error, loading, reload } = useApi<any>('/api/care/specialist/panel');
   const save = useSubmit<any>();
   const [alerts, setAlerts] = useState(false);
-  const seen = useRef<Set<string> | null>(null);
-  // Som: toca uma vez por oferta nova enquanto o painel está aberto; evita repetir entre abas.
-  useEffect(() => {
-    if (!offers?.offers || !data?.preferences) return;
-    const ids = offers.offers.map((o: any) => o.id);
-    if (seen.current === null) { seen.current = new Set(ids); return; }
-    const fresh = ids.filter((x: string) => !seen.current!.has(x));
-    fresh.forEach((x: string) => seen.current!.add(x));
-    if (!fresh.length || !data.preferences.soundAlerts || !data.preferences.available) return;
-    try { const k = `onema.alerta.${fresh.sort().join(',')}`; if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch { /* sem armazenamento */ }
-    beep();
-  }, [offers?.offers, data?.preferences]);
+  // Alerta de oferta nova: chamada global ONEMA CALL (ui/OfferCall), uma vez por oferta; o bipe antigo foi substituído.
   // Busca ofertas novas a cada 30 s com o painel aberto.
   useEffect(() => { const t = window.setInterval(onOffersChange, 30_000); return () => window.clearInterval(t); }, [onOffersChange]);
   if (loading && !data) return <Loading />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
   const p = data.preferences;
-  async function setPref(patch: any) { if (await save.run('PUT', '/api/care/specialist/preferences', patch)) { reload(); onOffersChange(); } }
+  async function setPref(patch: any) { if (await save.run('PUT', '/api/care/specialist/preferences', patch)) { reload(); onOffersChange(); window.dispatchEvent(new CustomEvent(AVAILABILITY_EVENT)); } }
   const first = offers?.offers?.[0];
   return (
     <section className="sp-panel" aria-label="Painel da especialista">
       <ProfilePhoto />
-      <div className="row between"><h1 className="display-light mb0">Meu painel</h1>
+      <div className="row between"><h1 className="display-light mb0">Área do especialista</h1>
         <Badge tone={data.status === 'ATIVO_APTO' ? '' : data.status === 'SUSPENSO' ? 'red' : 'orange'}>{data.status === 'ATIVO_APTO' ? 'Ativo e apto' : data.status === 'INAPTO' ? 'Credenciamento não aprovado' : data.validation?.label ?? 'Em habilitação'}</Badge></div>
       {data.status !== 'ATIVO_APTO' && data.validation && <p className="small caution">Cadastro: <strong>{data.validation.label}</strong>. Novos atendimentos ficam bloqueados até a liberação. <Link to="/especialista/candidatura">Ver meu cadastro</Link></p>}
       {data.status === 'ATIVO_APTO' && data.validation?.nextRevalidationAt && <p className="small muted">Próxima revalidação do cadastro: {new Date(data.validation.nextRevalidationAt).toLocaleDateString('pt-BR')}.</p>}
+      <PartnerTermBanner />
       <div className="sp-cards">
         <article className="sp-card">
           <div className="sp-tag">1 · ONEMA ACADEMY</div>
@@ -92,10 +73,10 @@ export function SpecialistPanel({ offers, onOffersChange }: { offers: any; onOff
           <button type="button" className="linklike small mt" aria-expanded={alerts} onClick={() => setAlerts(!alerts)}>Configurar alertas: som e WhatsApp</button>
           {alerts && (
             <div className="sp-alerts">
-              <label className="choice"><input type="checkbox" checked={p.soundAlerts} onChange={(e) => setPref({ soundAlerts: e.target.checked })} /><span>Som no painel ({p.soundAlerts ? 'ativado' : 'desativado'})</span></label>
+              <label className="choice"><input type="checkbox" checked={p.soundAlerts} onChange={(e) => setPref({ soundAlerts: e.target.checked })} /><span>Toque da chamada de oferta ({p.soundAlerts ? 'ativado' : 'desativado'})</span></label>
               <label className="choice"><input type="checkbox" checked={p.whatsappAlerts} onChange={(e) => setPref({ whatsappAlerts: e.target.checked })} /><span>Aviso pelo WhatsApp ({p.whatsappAlerts ? 'ativado' : 'desativado'}){!data.whatsappAvailable && <span className="small muted"> · o envio começa quando o canal oficial do WhatsApp da ONEMA for ativado</span>}</span></label>
-              <Button className="sm secondary" onClick={beep}>Ouvir alerta</Button>
-              <p className="small muted mb0">Mantenha esta área aberta para ouvir os alertas. Não há alarme com o app fechado.</p>
+              <CallSoundControl />
+              <p className="small muted mb0">Com o app aberto e você Disponível, cada oferta nova chama uma vez (PACIENTE · Chamando...). O navegador exige um toque para liberar o som neste aparelho. Ainda não há chamada com o app fechado.</p>
             </div>
           )}
         </article>

@@ -9,34 +9,103 @@ import { Footer } from './ui/Footer';
 import { Logo } from './ui/Brand';
 import { Dialog } from './ui/ui';
 import { HeaderAvatar, resetHeaderAvatar } from './ui/HeaderAvatar';
-import { IconBell, IconBook, IconCog, IconDownload, IconHeart, IconHome, IconNurse, IconShield, IconUser, IconWallet } from './ui/icons';
+import { IconBell, IconCog, IconDownload, IconHeart, IconHome, IconNurse, IconShield, IconUser, IconWallet } from './ui/icons';
 
-interface NavItem { to: string; label: string; icon: ReactNode; end?: boolean }
+interface NavItem { to: string; label: string; icon: ReactNode; end?: boolean; match?: string[] }
 
 const CENTRAL_ROLES = ['OPERADOR_CENTRAL', 'ADMIN_PRIME', 'FINANCEIRO', 'AVALIADOR_RT', 'AUDITOR'] as const;
 
-/** Navegação no modelo do protótipo v5: Plataforma · Solicitar cuidado · Área do especialista · Central RT. */
-export function useNav() {
-  const { me, has, isAdmin } = useAuth();
-  const logged = !!me?.user;
-  const top: NavItem[] = [
-    { to: '/plataforma', label: 'Plataforma', icon: <IconWallet /> },
-    { to: '/solicitar', label: 'Solicitar cuidado', icon: <IconHeart /> },
-    { to: '/especialista', label: 'Área do especialista', icon: <IconNurse /> },
-  ];
-  const mine: NavItem[] = [];
-  if (has('PACIENTE')) mine.push({ to: '/carteira', label: 'Carteira', icon: <IconWallet /> }, { to: '/servicos', label: 'Meus pedidos', icon: <IconHeart /> }, { to: '/prime', label: 'PRIME', icon: <IconWallet /> });
-  if (has('ESPECIALISTA')) mine.push({ to: '/academy', label: 'Academy', icon: <IconBook />, end: true });
-  if (isAdmin) mine.push({ to: '/admin', label: 'Gestão', icon: <IconCog /> });
+/** Ícone oficial do rodapé (glifo branco em quadrado azul, extraído do HTML de referência ONEMA_Premium_Final). */
+type NavGlyph = 'home' | 'heart' | 'talk' | 'shield' | 'wallet' | 'list' | 'specialist' | 'calendar';
+const glyph = (name: NavGlyph) => <img src={`/icons/nav/${name}.png`} alt="" width={40} height={40} className="bn-img" />;
 
+/** Perfil da experiência: visitante, paciente, especialista ou equipe (Central/Admin/RT, fora do escopo do rodapé de 3 perfis). */
+export function useProfile(): 'visitante' | 'paciente' | 'especialista' | 'equipe' {
+  const { me, has } = useAuth();
+  if (!me?.user) return 'visitante';
+  if (has('PACIENTE')) return 'paciente';
+  if (has('ESPECIALISTA')) return 'especialista';
+  return 'equipe';
+}
+
+/**
+ * Navegação por perfil (Ajustes de Telas, 29/11/2026): quatro itens, Início sempre primeiro.
+ * Visitante: Início · Cuidado · Bem-estar · Entrar. Paciente: Início · Cuidado · Carteira · Minha Saúde.
+ * Especialista: Início · Especialista · Agenda · Meu Painel. Equipes internas mantêm a navegação anterior.
+ */
+export function useNav() {
+  const { has, isAdmin } = useAuth();
+  const profile = useProfile();
+  const home: NavItem = { to: '/', label: 'Início', icon: glyph('home'), end: true };
+  const care: NavItem = { to: '/solicitar', label: 'Cuidado', icon: glyph('heart'), match: ['/solicitar', '/cuidados/'] };
   let bottom: NavItem[];
-  const home: NavItem = { to: '/', label: 'Início', icon: <IconHome />, end: true };
-  const central: NavItem = { to: '/central', label: 'Central', icon: <IconShield /> };
-  if (!logged) bottom = [home, { to: '/solicitar', label: 'Cuidado', icon: <IconHeart /> }, { to: '/especialista', label: 'Especialista', icon: <IconNurse /> }, central, { to: '/plataforma', label: 'Plataforma', icon: <IconWallet /> }];
-  else if (has('PACIENTE')) bottom = [home, { to: '/solicitar', label: 'Cuidados', icon: <IconHeart /> }, { to: '/carteira', label: 'Carteira', icon: <IconWallet /> }, { to: '/servicos', label: 'Pedidos', icon: <IconHome /> }, { to: '/conta', label: 'Perfil', icon: <IconUser /> }];
-  else if (has('ESPECIALISTA')) bottom = [home, { to: '/especialista', label: 'Especialista', icon: <IconNurse /> }, { to: '/academy', label: 'Academy', icon: <IconBook />, end: true }, { to: '/avisos', label: 'Avisos', icon: <IconBell /> }, { to: '/conta', label: 'Conta', icon: <IconCog /> }];
-  else bottom = [home, central, { to: '/admin', label: 'Gestão', icon: <IconCog /> }, { to: '/avisos', label: 'Avisos', icon: <IconBell /> }, { to: '/conta', label: 'Conta', icon: <IconUser /> }];
-  return { top, mine, bottom, showCentral: !logged || has(...CENTRAL_ROLES) };
+  let top: NavItem[];
+  const mine: NavItem[] = [];
+  if (profile === 'visitante') {
+    bottom = [{ ...home, match: ['/'] }, care, { to: '/bem-estar', label: 'Bem-estar', icon: glyph('talk') }, { to: '/entrar', label: 'Entrar', icon: glyph('shield'), match: ['/entrar', '/cadastro', '/esqueci-senha'] }];
+    top = bottom.slice(0, 3);
+  } else if (profile === 'paciente') {
+    bottom = [{ ...home, match: ['/', '/servicos', '/solicitacoes/'] }, care, { to: '/carteira', label: 'Carteira', icon: glyph('wallet'), match: ['/carteira', '/acompanhamento', '/telenfermagem'] },
+      { to: '/minha-onema', label: 'Minha Saúde', icon: glyph('list'), match: ['/minha-onema', '/prime', '/convites', '/apoio/'] }];
+    top = bottom;
+  } else if (profile === 'especialista') {
+    bottom = [{ ...home, match: ['/'] }, { to: '/especialista', label: 'Especialista', icon: glyph('specialist'), match: ['/especialista', '/academy', '/pops', '/especialista/candidatura', '/especialista/avaliacoes', '/especialista/telenfermagem'] },
+      { to: '/especialista/agenda', label: 'Agenda', icon: glyph('calendar'), match: ['/especialista/agenda'] },
+      { to: '/especialista/painel', label: 'Meu Painel', icon: glyph('list'), match: ['/especialista/painel', '/especialista/repasses', '/especialista/atendimentos', '/conta'] }];
+    top = bottom;
+  } else {
+    const central: NavItem = { to: '/central', label: 'Central', icon: <IconShield /> };
+    top = [
+      { to: '/plataforma', label: 'Plataforma', icon: <IconWallet /> },
+      { to: '/solicitar', label: 'Solicitar cuidado', icon: <IconHeart /> },
+      { to: '/especialista', label: 'Área do especialista', icon: <IconNurse /> },
+    ];
+    if (isAdmin) mine.push({ to: '/admin', label: 'Gestão', icon: <IconCog /> });
+    bottom = [{ to: '/', label: 'Início', icon: <IconHome />, end: true }, central, { to: '/admin', label: 'Gestão', icon: <IconCog /> }, { to: '/avisos', label: 'Avisos', icon: <IconBell /> }, { to: '/conta', label: 'Conta', icon: <IconUser /> }];
+  }
+  return { top, mine, bottom, profile, showCentral: has(...CENTRAL_ROLES) };
+}
+
+/** Destaque da aba ativa: o item mais específico que cobre a rota atual (ex.: /especialista/agenda → Agenda, não Especialista). */
+function activeIndex(items: NavItem[], path: string) {
+  let best = -1; let len = -1;
+  items.forEach((n, i) => {
+    for (const m of n.match ?? [n.to]) {
+      const hit = m === '/' ? path === '/' : m.endsWith('/') ? path.startsWith(m) : path === m || path.startsWith(`${m}/`);
+      if (hit && m.length > len) { best = i; len = m.length; }
+    }
+  });
+  return best;
+}
+
+/** Rodapé fixo do celular (também usado nas telas de entrada/cadastro). */
+export function BottomNav() {
+  const { bottom } = useNav();
+  const loc = useLocation();
+  const active = activeIndex(bottom, loc.pathname);
+  return (
+    <nav className="bottomnav" aria-label="Navegação principal (celular)">
+      {bottom.map((n, i) => (
+        <Link key={n.to} to={n.to} className={i === active ? 'active' : undefined} aria-current={i === active ? 'page' : undefined}>
+          <span className="bn-icon">{n.icon}</span><span>{n.label}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** Selo PRIME do cabeçalho: consultado uma vez por sessão do paciente (o servidor decide se o direito está ativo). */
+const primeCache = new Map<string, boolean>();
+function usePrimeBadge(userId?: string) {
+  const [active, setActive] = useState(() => (userId ? primeCache.get(userId) ?? false : false));
+  useEffect(() => {
+    if (!userId) { setActive(false); return; }
+    if (primeCache.has(userId)) { setActive(primeCache.get(userId)!); return; }
+    let alive = true;
+    get<{ active: boolean }>('/api/prime/status').then((r) => { primeCache.set(userId, !!r.active); if (alive) setActive(!!r.active); }).catch(() => {});
+    return () => { alive = false; };
+  }, [userId]);
+  return active;
 }
 
 /** Instalação do PWA: usa o prompt nativo quando existe; senão mostra o passo a passo. */
@@ -55,10 +124,12 @@ function useInstall() {
 
 export function Layout({ children, wide }: { children: ReactNode; wide?: boolean }) {
   const { me, status } = useAuth();
-  const { top, mine, bottom, showCentral } = useNav();
+  const { top, mine, profile, showCentral } = useNav();
+  const primeBadge = usePrimeBadge(profile === 'paciente' ? me?.user?.id : undefined);
   const online = useOnline();
   const loc = useLocation();
   const install = useInstall();
+  const topActive = activeIndex(top, loc.pathname);
   const [howTo, setHowTo] = useState(false);
   const [update, setUpdate] = useState<ServiceWorkerRegistration | null>(null);
   const [unread, setUnread] = useState(0);
@@ -96,8 +167,9 @@ export function Layout({ children, wide }: { children: ReactNode; wide?: boolean
       <div className="topbar">
         <div className="topbar-inner">
           <Link to="/" className="brand" aria-label="ONEMA SAÚDE — início"><Logo height={44} /></Link>
+          {profile === 'especialista' ? <span className="top-ident">ONEMA ONE</span> : primeBadge ? <span className="top-ident">PRIME</span> : null}
           <nav className="topnav" aria-label="Navegação principal">
-            {top.map((n) => <NavLink key={n.to} to={n.to} end={n.end}>{n.label}</NavLink>)}
+            {top.map((n, i) => <Link key={n.to} to={n.to} className={i === topActive ? 'active' : undefined} aria-current={i === topActive ? 'page' : undefined}>{n.label}</Link>)}
             {mine.map((n) => <NavLink key={n.to} to={n.to} end={n.end}>{n.label}</NavLink>)}
             {showCentral && <NavLink to="/central" className="nav-central"><span className="nav-shield" aria-hidden><IconShield size={16} /></span>Central RT</NavLink>}
           </nav>
@@ -118,17 +190,13 @@ export function Layout({ children, wide }: { children: ReactNode; wide?: boolean
         {status && status.environment !== 'production' && (
           <div className="proto-banner">
             <p><strong>Versão de homologação · {status.environment === 'homologacao' ? 'HML' : 'teste'}.</strong> Atendimento, integrações e pagamentos simulados. Use apenas dados fictícios.</p>
-            <Link to="/central" className="proto-rt"><span className="nav-shield" aria-hidden><IconShield size={16} /></span>Acesso interno RT</Link>
+            {showCentral && <Link to="/central" className="proto-rt"><span className="nav-shield" aria-hidden><IconShield size={16} /></span>Acesso interno RT</Link>}
           </div>
         )}
         {children}
       </main>
       <Footer />
-      <nav className="bottomnav" aria-label="Navegação principal (celular)">
-        {bottom.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.end}><span className="bn-icon">{n.icon}</span><span>{n.label}</span></NavLink>
-        ))}
-      </nav>
+      <BottomNav />
       <Kary />
       <Dialog open={howTo} title="Instalar o app ONEMA" onClose={() => setHowTo(false)}>
         <p><strong>Android (Chrome):</strong> abra o menu ⋮ e toque em “Instalar app” ou “Adicionar à tela inicial”.</p>

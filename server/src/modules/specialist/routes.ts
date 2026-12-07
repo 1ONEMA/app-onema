@@ -17,8 +17,10 @@ import { getObject, putObject } from '../../lib/storage.ts';
 import { lookupHash, openField, sealField } from '../../lib/security.ts';
 import { validCpf } from '../../lib/cpf.ts';
 import { recordAcceptance } from '../legal.ts';
+import { partnerTermOk } from './partner-term.ts';
 import { nowIso, sha256, uid } from '../../lib/util.ts';
 import { notify } from '../prime/core.ts';
+import { canSeeOnemaId, foldSql, foldText, formatOnemaId, likeEscape, parseOnemaIdQuery } from './onema-id.ts';
 import { PARTNER_STATE_LABEL, REQUIRED_CHECKS, partnerState, revalidationDays, revalidationDueAt } from './validation.ts';
 
 export const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'] as const;
@@ -106,6 +108,30 @@ async function ownView(a: any, docs: any[]) {
   };
 }
 const EDITABLE = ['RASCUNHO', 'PENDENCIA'];
+
+/**
+ * Situação do cadastro para os indicadores do Painel RT (ONEMA-DEV-RT-ID-001, item 06):
+ * Recusado (fora do total) · Inativo (suspenso ou conta desativada) · Aprovado (habilitado pelo RT) · Pendente (em análise ou correção).
+ */
+const SITUATION_SQL = `(CASE WHEN s.status = 'RECUSADA' THEN 'RECUSADO' WHEN s.status = 'SUSPENSA' OR u.status = 'DISABLED' THEN 'INATIVO'
+  WHEN s.status = 'APROVADA' THEN 'APROVADO' ELSE 'PENDENTE' END)`;
+/** Disponibilidade escolhida pela especialista no painel (sem preferência registrada = disponível, como no painel). */
+const AVAILABLE_SQL = 'COALESCE(p.available, 1)';
+/** Indicadores da rede: especialistas distintos no banco (nunca o maior ID); disponibilidade só entre aprovados. */
+export async function networkCounters() {
+  const r = (await one<any>(`SELECT
+      COUNT(DISTINCT x.user_id) FILTER (WHERE x.sit <> 'RECUSADO') AS total,
+      COUNT(DISTINCT x.user_id) FILTER (WHERE x.sit = 'APROVADO') AS approved,
+      COUNT(DISTINCT x.user_id) FILTER (WHERE x.sit = 'PENDENTE') AS pending,
+      COUNT(DISTINCT x.user_id) FILTER (WHERE x.sit = 'INATIVO') AS inactive,
+      COUNT(DISTINCT x.user_id) FILTER (WHERE x.sit = 'RECUSADO') AS refused,
+      COUNT(DISTINCT x.user_id) FILTER (WHERE x.sit = 'APROVADO' AND x.avail = 1) AS available,
+      COUNT(DISTINCT x.user_id) FILTER (WHERE x.sit = 'APROVADO' AND x.avail <> 1) AS unavailable
+    FROM (SELECT s.user_id, ${SITUATION_SQL} AS sit, ${AVAILABLE_SQL} AS avail FROM specialist_applications s JOIN users u ON u.id = s.user_id
+      LEFT JOIN specialist_preferences p ON p.user_id = s.user_id WHERE s.status <> 'RASCUNHO') x`))!;
+  return { total: Number(r.total), approved: Number(r.approved), pending: Number(r.pending), inactive: Number(r.inactive), refused: Number(r.refused),
+    available: Number(r.available), unavailable: Number(r.unavailable) };
+}
 
 export async function specialistRoutes(app: FastifyInstance) {
   app.get('/api/specialist/application', async (req) => {
@@ -211,9 +237,20 @@ export async function specialistRoutes(app: FastifyInstance) {
       if (!row.address_sealed) throw unprocessable('ADDRESS_REQUIRED', 'Informe o endereço residencial completo e salve os dados.');
       if (row.professional_category !== 'ENFERMEIRO') throw unprocessable('CATEGORY_NOT_ALLOWED', 'A rede ONEMA ONE é formada somente por Enfermeiras(os).');
       if (!row.professional_category || !row.states_json) throw unprocessable('PROFESSIONAL_DATA_REQUIRED', 'Informe a categoria profissional e os estados em que pretende atender e salve os dados.');
-      await run(`UPDATE specialist_applications SET status = 'ENVIADA', submitted_at = ?, updated_at = ? WHERE id = ?`, now, now, row.id);
+      // Termo de Adesão, Parceria e Responsabilidade Profissional (v1.2): aceite da versão vigente é obrigatório para enviar.
+      if (!(await partnerTermOk(a.userId))) throw unprocessable('PARTNER_TERM_REQUIRED', 'Leia e aceite o Termo de Adesão, Parceria e Responsabilidade Profissional ONEMA ONE antes de enviar a candidatura.');
+      // ID ONEMA: gerado pela sequência do banco no primeiro envio, na mesma transação; reenvios (após correção) mantêm o número.
+      // Gerar o ID não autoriza atendimento: o cadastro segue pendente de aprovação do RT.
+      const upd = (await one<any>(`UPDATE specialist_applications SET status = 'ENVIADA', submitted_at = ?, updated_at = ?,
+        onema_id = COALESCE(onema_id, nextval('specialist_onema_id_seq')) WHERE id = ? RETURNING onema_id`, now, now, row.id))!;
       await event(row.id, a.userId, 'ENVIADA', null, row.review_reason);
       await audit({ actorId: a.userId, action: 'SPECIALIST_APPLICATION_SUBMITTED', subjectType: 'specialist_application', subjectId: row.id, correlationId: req.correlationId });
+      if (row.onema_id == null) {
+        await audit({ actorId: null, action: 'SPECIALIST_ONEMA_ID_ASSIGNED', subjectType: 'specialist_application', subjectId: row.id, correlationId: req.correlationId,
+          meta: { onemaId: formatOnemaId(upd.onema_id) } });
+        // Histórico interno (o parceiro não vê esta linha: ownView só lista as etapas da candidatura).
+        await event(row.id, null, 'ID_ONEMA_GERADO', `ID ONEMA ${formatOnemaId(upd.onema_id)} gerado no envio do cadastro.`, row.review_reason);
+      }
       await notify(a.userId, 'ESSENCIAL', 'Candidatura ONEMA ONE recebida', 'Recebemos sua candidatura. A Central ONEMA vai conferir identidade, COREN e documentos e avisará você por aqui.');
       return { application: await ownView((await one<any>('SELECT * FROM specialist_applications WHERE id = ?', row.id))!, docs) };
     });
@@ -302,21 +339,64 @@ export async function specialistRoutes(app: FastifyInstance) {
     return { rows, latest };
   }
 
-  /** Fila: novos cadastros e revalidações (com conferências, evidências e histórico — só perfis internos). */
+  /**
+   * Fila e pesquisa de cadastros (com conferências, evidências e histórico — só perfis internos).
+   * Pesquisa no servidor (ONEMA-DEV-RT-ID-001): ID ONEMA exato ("0002" ou "2"), nome parcial sem acentos ou número COREN,
+   * com filtros de UF/categoria, situação, disponibilidade e fila. Indicadores contam a rede inteira (sem os filtros).
+   */
   app.get('/api/admin/specialist-applications', async (req) => {
     const a = requireRoles(req, [...REVIEW, 'AVALIADOR_RT']);
+    const q = parse(z.object({
+      q: z.string().trim().max(100).optional().default(''),
+      uf: z.enum(UFS).optional().or(z.literal('')),
+      category: z.string().trim().max(40).optional().default(''),
+      situation: z.enum(['', 'APROVADO', 'PENDENTE', 'INATIVO', 'RECUSADO']).optional().default(''),
+      availability: z.enum(['', 'DISPONIVEL', 'INDISPONIVEL']).optional().default(''),
+      queue: z.enum(['', 'TODOS', 'NOVO', 'REVALIDACAO']).optional().default(''),
+      limit: z.coerce.number().int().min(1).max(500).default(100),
+      offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+    }), req.query ?? {});
     const fullCpf = a.roles.includes('CREDENCIAMENTO');
-    const rows = await all<any>(`SELECT s.*, u.email FROM specialist_applications s JOIN users u ON u.id = s.user_id WHERE s.status <> 'RASCUNHO' ORDER BY s.submitted_at DESC NULLS LAST LIMIT 300`);
+    const showId = canSeeOnemaId(a.roles);
+    const where: string[] = [`s.status <> 'RASCUNHO'`], params: any[] = [];
+    if (q.q) {
+      const idq = showId ? parseOnemaIdQuery(q.q) : null;
+      const digits = q.q.replace(/\D/g, '');
+      const folded = foldText(q.q);
+      const ors: string[] = [];
+      if (idq != null) { ors.push('s.onema_id = ?'); params.push(idq); }
+      // Número COREN (com ou sem categoria/pontuação): compara só os dígitos.
+      if (/^[\d\s.\-/]+[a-z]{0,4}$/i.test(q.q) && digits.length >= 3) { ors.push(`regexp_replace(s.coren_number, '[^0-9]', '', 'g') = ?`); params.push(digits); }
+      if (/[a-z]/.test(folded)) { ors.push(`${foldSql('s.full_name')} LIKE ?`); params.push(`%${likeEscape(folded)}%`); }
+      where.push(ors.length ? `(${ors.join(' OR ')})` : 'FALSE');
+    }
+    if (q.uf) { where.push('s.coren_uf = ?'); params.push(q.uf); }
+    if (q.category) { where.push('s.professional_category = ?'); params.push(q.category); }
+    if (q.situation) { where.push(`${SITUATION_SQL} = ?`); params.push(q.situation); }
+    if (q.availability) { where.push(`${SITUATION_SQL} = 'APROVADO' AND ${AVAILABLE_SQL} ${q.availability === 'DISPONIVEL' ? '= 1' : '<> 1'}`); }
+    if (q.queue === 'NOVO') where.push(`s.status = 'ENVIADA' AND s.review_reason = 'INICIAL'`);
+    if (q.queue === 'REVALIDACAO') where.push(`((s.status = 'ENVIADA' AND s.review_reason <> 'INICIAL') OR s.status = 'SUSPENSA')`);
+    const from = `FROM specialist_applications s JOIN users u ON u.id = s.user_id LEFT JOIN specialist_preferences p ON p.user_id = s.user_id WHERE ${where.join(' AND ')}`;
+    const total = Number((await one<any>(`SELECT COUNT(*) AS n ${from}`, ...params))!.n);
+    const rows = await all<any>(`SELECT s.*, u.email, ${SITUATION_SQL} AS situation, ${AVAILABLE_SQL} AS available ${from}
+      ORDER BY s.submitted_at DESC NULLS LAST, s.id LIMIT ? OFFSET ?`, ...params, q.limit, q.offset);
     const out = [];
     for (const r of rows) {
       const { rows: checks, latest } = await latestChecks(r.id);
       const evidence = await all<any>(`SELECT e.id, e.verification_id, e.filename, e.size_bytes, e.created_at, u.name AS uploaded_by FROM partner_verification_evidence e JOIN users u ON u.id = e.uploaded_by
         WHERE e.application_id = ? ORDER BY e.created_at`, r.id);
       const ps = await partnerState(r.user_id);
+      // Possível inscrição repetida (mesmo número, UF e categoria em outro cadastro ativo): conflito sinalizado ao RT.
+      const dup = await all<any>(`SELECT onema_id FROM specialist_applications WHERE id <> ? AND status NOT IN ('RASCUNHO','RECUSADA') AND coren_uf = ?
+        AND regexp_replace(coren_number, '[^0-9]', '', 'g') = regexp_replace(?, '[^0-9]', '', 'g') AND COALESCE(professional_category, '') = COALESCE(?, '') ORDER BY onema_id`,
+        r.id, r.coren_uf, r.coren_number, r.professional_category);
       out.push({
+        ...(showId ? { onemaId: r.onema_id == null ? null : Number(r.onema_id), onemaIdLabel: formatOnemaId(r.onema_id) } : {}),
         id: r.id, userId: r.user_id, email: r.email, status: r.status, fullName: r.full_name, cpf: fullCpf ? openField(r.cpf) : maskCpf(openField(r.cpf)),
         corenNumber: r.coren_number, corenUf: r.coren_uf, professionalCategory: r.professional_category, states: r.states_json ? JSON.parse(r.states_json) : [],
         categoryIncompatible: !!r.professional_category && r.professional_category !== 'ENFERMEIRO',
+        corenDuplicates: showId ? dup.map((d) => formatOnemaId(d.onema_id)) : dup.map(() => null),
+        situation: r.situation, available: r.situation === 'APROVADO' ? Number(r.available) === 1 : null,
         address: r.address_sealed && a.roles.some((x) => ['CREDENCIAMENTO', 'AVALIADOR_RT', 'ADMIN_ACADEMY'].includes(x)) ? JSON.parse(openField(r.address_sealed)) : null,
         phone: r.phone, regions: r.regions, needs: JSON.parse(r.needs_json), availability: r.availability,
         submittedAt: r.submitted_at, decisionNote: r.decision_note, decidedAt: r.decided_at, reviewReason: r.review_reason, nextRevalidationAt: r.next_revalidation_at,
@@ -330,8 +410,10 @@ export async function specialistRoutes(app: FastifyInstance) {
           WHERE ev.application_id = ? ORDER BY ev.created_at DESC`, r.id),
       });
     }
-    await audit({ actorId: a.userId, action: 'PARTNER_QUEUE_VIEWED', subjectType: 'specialist_application', subjectId: null, correlationId: req.correlationId });
-    return { applications: out, revalidationDays: revalidationDays(),
+    const searched = !!(q.q || q.uf || q.category || q.situation || q.availability);
+    await audit({ actorId: a.userId, action: 'PARTNER_QUEUE_VIEWED', subjectType: 'specialist_application', subjectId: null, correlationId: req.correlationId,
+      meta: searched ? { search: true } : undefined });
+    return { applications: out, total, limit: q.limit, offset: q.offset, counters: await networkCounters(), revalidationDays: revalidationDays(),
       officialSources: [{ name: 'COFEN — Consulta de profissionais', url: 'https://www.cofen.gov.br/' }, { name: 'COREN-SP — Consulta de profissionais', url: 'https://portal.coren-sp.gov.br/' },
         { name: 'ITI VALIDAR (assinaturas digitais)', url: 'https://validar.iti.gov.br/' }] };
   });

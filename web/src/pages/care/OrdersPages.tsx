@@ -33,11 +33,20 @@ export function MyOrdersPage() {
         <p>Solicitações, orçamentos, pagamentos e andamento dos atendimentos.</p>
         <Link to="/solicitar" className="btn green">Nova solicitação <IconArrowRight size={18} /></Link>
       </PageHeader>
-      {!data.requests.length ? (
+      <OrdersList requests={data.requests} />
+    </>
+  );
+}
+
+/** Lista de pedidos do titular (Meus pedidos e Início do paciente usam o mesmo registro). */
+export function OrdersList({ requests }: { requests: any[] }) {
+  return (
+    <>
+      {!requests.length ? (
         <div className="surface"><Empty title="Você ainda não fez solicitações." action={<Link to="/solicitar" className="btn deep">Solicitar cuidado</Link>} /></div>
       ) : (
         <div className="stack">
-          {data.requests.map((r: any) => {
+          {requests.map((r: any) => {
             const st = REQ_STATUS[r.status];
             return (
               <Link key={r.id} to={r.status === 'PEDIDO_GERADO' || r.status === 'DESISTENCIA' ? `/solicitacoes/${r.id}` : `/solicitar?id=${r.id}`} className="tile link order-tile">

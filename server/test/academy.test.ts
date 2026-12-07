@@ -386,6 +386,25 @@ describe('Administração de conteúdo, mídia e auditoria', () => {
     expect((await one<any>(`SELECT COUNT(*) AS n FROM audit_events WHERE action = 'COURSE_VERSION_APPROVED' AND after_hash IS NOT NULL`)).n).toBe(1);
   });
 
+  it('RT que também envia as aulas: aprova o próprio envio só com confirmação expressa, registrada na auditoria', async () => {
+    const rtId = await idOf('rt');
+    await run(`INSERT INTO user_roles (user_id, role, granted_at) VALUES (?, 'GESTOR_CONTEUDO', ?) ON CONFLICT DO NOTHING`, rtId, new Date().toISOString());
+    const rt = await loginAs(app, 'rt');
+    const draft = await rt.post('/api/admin/academy/course-versions', { courseCode: 'C03' });
+    expect((await rt.post(`/api/admin/academy/course-versions/${draft.body.id}/submit`)).status).toBe(200);
+    const denied = await rt.post(`/api/admin/academy/course-versions/${draft.body.id}/approve`, {});
+    expect(denied.status).toBe(403);
+    expect(denied.body.error.code).toBe('SELF_APPROVAL_CONFIRM');
+    expect((await rt.post(`/api/admin/academy/course-versions/${draft.body.id}/approve`, { selfApproval: true })).status).toBe(200);
+    const ev = await one<any>(`SELECT meta_json FROM audit_events WHERE action = 'COURSE_VERSION_APPROVED' AND subject_id = ?`, draft.body.id);
+    expect(JSON.parse(ev.meta_json)).toMatchObject({ selfApprovalByRT: true });
+    // quem não é RT continua sem poder aprovar o próprio envio (nem com a confirmação)
+    const gestor = await loginAs(app, 'gestor');
+    const d2 = await gestor.post('/api/admin/academy/course-versions', { courseCode: 'C04' });
+    await gestor.post(`/api/admin/academy/course-versions/${d2.body.id}/submit`);
+    expect((await gestor.post(`/api/admin/academy/course-versions/${d2.body.id}/approve`, { selfApproval: true })).status).toBe(403);
+  });
+
   it('vídeo sem legenda/transcrição vira pendência (não bloqueia; exigência volta com ACADEMY_REQUIRE_CAPTIONS); checksum divergente bloqueia; URL assinada expira (ACA-T032, T041, T042)', async () => {
     const gestor = await loginAs(app, 'gestor');
     const draft = await gestor.post('/api/admin/academy/course-versions', { courseCode: 'C02' });

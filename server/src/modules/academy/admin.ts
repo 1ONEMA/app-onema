@@ -10,6 +10,7 @@ import { AppError, badRequest, conflict, forbidden, notFound, unprocessable } fr
 import { hashObj, nowIso, sha256, uid } from '../../lib/util.ts';
 import { chunkKey, deleteObjects, MEDIA_CHUNK_BYTES, putObject } from '../../lib/storage.ts';
 import { computeJourney, refreshJourneyCompletion } from './core.ts';
+import { canSeeOnemaId, formatOnemaId } from '../specialist/onema-id.ts';
 import { signedMediaUrl, verifyMedia } from './routes.ts';
 
 const READERS = ['GESTOR_CONTEUDO', 'AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'] as const;
@@ -26,11 +27,19 @@ function requireDraft(cv: any) {
   }
 }
 /** Segregação: quem criou não aprova (Documento Mestre 11 - GESTOR não aprova sozinho). */
-function segregate(a: AuthCtx, createdBy: string | null) {
+function segregate(a: AuthCtx, createdBy: string | null, selfApproval = false) {
   if (createdBy && createdBy === a.userId) {
+    // Decisão ONEMA (07/12/2026, autorizada pela gestão): o RT é o responsável técnico e também envia as aulas.
+    // Ele pode aprovar o próprio envio de conteúdo da Academy confirmando expressamente; a auditoria registra a autoaprovação.
+    if (selfApproval && a.roles.includes('AVALIADOR_RT')) return true;
+    if (a.roles.includes('AVALIADOR_RT')) {
+      throw forbidden('Você mesmo enviou este conteúdo. Como RT responsável, confirme a aprovação do próprio envio.', 'SELF_APPROVAL_CONFIRM');
+    }
     throw forbidden('Segregação de funções: quem elaborou o rascunho não pode aprová-lo.', 'SEGREGATION_OF_DUTIES');
   }
+  return false;
 }
+const selfApprovalBody = (body: unknown) => (body as any)?.selfApproval === true;
 
 /** Validações de liberação da versão (ACA-T032: vídeo sem legenda/transcrição não libera). */
 export async function versionIssues(cvId: string, opts: { pendingVideoOk?: boolean } = {}): Promise<string[]> {
@@ -288,22 +297,23 @@ export async function academyAdminRoutes(app: FastifyInstance) {
     return await tx(async () => {
       const cv = await cvOrThrow(id);
       if (cv.state !== 'IN_REVIEW') throw conflict('INVALID_STATE', 'Somente versões em revisão podem ser aprovadas.');
-      segregate(a, cv.created_by);
+      const selfOk = selfApprovalBody(req.body);
+      let self = segregate(a, cv.created_by, selfOk);
       // O RT aprova junto os vídeos das aulas desta versão (integridade conferida; quem enviou não aprova).
       for (const m of await all<any>(`SELECT m.* FROM academy_media_assets m JOIN academy_lessons l ON l.video_asset_id = m.id WHERE l.course_version_id = ? AND m.state = 'PENDING'`, id)) {
-        segregate(a, m.created_by);
+        self = segregate(a, m.created_by, selfOk) || self;
         if (!(await verifyMedia(m))) {
           await run(`UPDATE academy_media_assets SET state = 'BLOCKED' WHERE id = ?`, m.id);
           throw new AppError(409, 'MEDIA_INTEGRITY', `Checksum divergente no vídeo "${m.title}": mídia bloqueada. Envie o arquivo de novo.`);
         }
         await run(`UPDATE academy_media_assets SET state = 'APPROVED' WHERE id = ?`, m.id);
-        await audit({ actorId: a.userId, action: 'MEDIA_APPROVED', subjectType: 'media', subjectId: m.id, correlationId: req.correlationId, meta: { viaCourseVersion: id } });
+        await audit({ actorId: a.userId, action: 'MEDIA_APPROVED', subjectType: 'media', subjectId: m.id, correlationId: req.correlationId, meta: { viaCourseVersion: id, ...(self ? { selfApprovalByRT: true } : {}) } });
       }
       const issues = await versionIssues(id);
       if (issues.length) throw unprocessable('VERSION_INCOMPLETE', 'A versão possui pendências.', issues);
       const snap = await versionSnapshot(id);
       await run(`UPDATE academy_course_versions SET state = 'APPROVED', approved_by = ?, approved_at = ?, content_hash = ? WHERE id = ?`, a.userId, nowIso(), hashObj(snap), id);
-      await audit({ actorId: a.userId, action: 'COURSE_VERSION_APPROVED', subjectType: 'course_version', subjectId: id, after: snap, correlationId: req.correlationId });
+      await audit({ actorId: a.userId, action: 'COURSE_VERSION_APPROVED', subjectType: 'course_version', subjectId: id, after: snap, correlationId: req.correlationId, meta: self ? { selfApprovalByRT: true } : undefined });
       return { ok: true };
     });
   });
@@ -477,7 +487,7 @@ export async function academyAdminRoutes(app: FastifyInstance) {
     const { id } = parse(idParam, req.params);
     const m = await one<any>('SELECT * FROM academy_media_assets WHERE id = ?', id);
     if (!m) throw notFound();
-    segregate(a, m.created_by);
+    const self = segregate(a, m.created_by, selfApprovalBody(req.body));
     if (m.state === 'BLOCKED') throw conflict('MEDIA_BLOCKED', 'Mídia bloqueada não pode ser aprovada. Envie um novo arquivo.');
     if (m.state === 'UPLOADING') throw conflict('UPLOAD_INCOMPLETE', 'O envio desta mídia não foi concluído.');
     if (!(await verifyMedia(m))) {
@@ -485,7 +495,7 @@ export async function academyAdminRoutes(app: FastifyInstance) {
       throw new AppError(409, 'MEDIA_INTEGRITY', 'Checksum divergente: mídia bloqueada.');
     }
     await run(`UPDATE academy_media_assets SET state = 'APPROVED' WHERE id = ?`, id);
-    await audit({ actorId: a.userId, action: 'MEDIA_APPROVED', subjectType: 'media', subjectId: id, correlationId: req.correlationId });
+    await audit({ actorId: a.userId, action: 'MEDIA_APPROVED', subjectType: 'media', subjectId: id, correlationId: req.correlationId, meta: self ? { selfApprovalByRT: true } : undefined });
     return { ok: true };
   });
 
@@ -721,12 +731,14 @@ export async function academyAdminRoutes(app: FastifyInstance) {
 
   // ---- Credenciamento: projeção + decisão humana (ACA-T043/T044) ----
   app.get('/api/admin/academy/training-status', async (req) => {
-    requireRoles(req, ['CREDENCIAMENTO', 'ADMIN_ACADEMY', 'AUDITOR']);
-    return {
-      partners: await all(`SELECT u.id, u.name, u.email, u.academy_eligible, p.journey_state, p.completed_at, p.credentialing_decision, p.decided_at, p.decision_note
+    const a = requireRoles(req, ['CREDENCIAMENTO', 'ADMIN_ACADEMY', 'AUDITOR']);
+    const showId = canSeeOnemaId(a.roles);
+    const rows = await all<any>(`SELECT u.id, u.name, u.email, u.academy_eligible, p.journey_state, p.completed_at, p.credentialing_decision, p.decided_at, p.decision_note, sa.onema_id
                      FROM users u JOIN user_roles r ON r.user_id = u.id AND r.role = 'ESPECIALISTA'
-                     LEFT JOIN partner_training_status p ON p.partner_id = u.id ORDER BY u.name`),
-    };
+                     LEFT JOIN partner_training_status p ON p.partner_id = u.id
+                     LEFT JOIN specialist_applications sa ON sa.user_id = u.id ORDER BY u.name`);
+    // ID ONEMA (uso interno): só para perfis autorizados; nunca sai em APIs do parceiro/paciente.
+    return { partners: rows.map(({ onema_id, ...p }) => (showId ? { ...p, onemaIdLabel: formatOnemaId(onema_id) } : p)) };
   });
   app.post('/api/admin/academy/training-status/:id/decision', async (req) => {
     const a = requireRoles(req, ['CREDENCIAMENTO', 'ADMIN_ACADEMY']);

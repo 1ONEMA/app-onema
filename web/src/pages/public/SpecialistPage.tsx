@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, Navigate, useLocation, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { useApi, useLiveApi, useSubmit } from '../../lib/hooks';
 import { OfflineNotice } from '../../ui/Live';
@@ -9,15 +9,22 @@ import { IconArrowRight, IconAward, IconBook, IconCheck, IconNurse, IconShield, 
 import { HeroPattern } from './HomePage';
 import { SpecialistAlertsSection } from '../carteira/CarteiraPages';
 import { SpecialistPanel } from '../care/SpecialistPanel';
+import { CALL_CHANGED_EVENT, OFFERS_EVENT, pendingDeclineIds, takeOpenOffer } from '../../ui/OfferCall';
+import { VisitItem } from '../care/SpecialistScreens';
 
 const WHEN: Record<string, string> = { AGORA: 'Agora', HOJE: 'Hoje', PROXIMOS_DIAS: 'Próximos dias', AGENDAR: 'Data agendada' };
 
 /** Área do especialista: apresentação ONEMA ONE (pública) + ofertas, repasses e avaliações (especialista logado). */
 export function SpecialistPage() {
-  const { has, me } = useAuth();
+  const { has, me, loading } = useAuth();
   const logged = !!me?.user;
+  const loc = useLocation();
   useEffect(() => { document.title = 'Área do especialista · ONEMA SAÚDE'; }, []);
   const isSpecialist = has('ESPECIALISTA');
+  // Oferta aberta pela chamada (ONEMA CALL) com a sessão expirada: login e retorno à mesma oferta.
+  if (!logged && !loading && new URLSearchParams(loc.search).has('oferta')) {
+    return <Navigate to={`/entrar?voltar=${encodeURIComponent(loc.pathname + loc.search + loc.hash)}`} replace />;
+  }
   if (isSpecialist) return <SpecialistArea />;
   return (
     <>
@@ -79,6 +86,32 @@ function SpecialistArea() {
   const offers = useLiveApi<any>(summary.data?.eligible ? '/api/care/specialist/offers' : null, 4000);
   const act = useSubmit<any>();
   const [pending, setPending] = useState<string | null>(null);
+  const { me } = useAuth();
+  const uid = me?.user?.id;
+  const [params] = useSearchParams();
+  const target = params.get('oferta');
+  const [declining, setDeclining] = useState(() => pendingDeclineIds(uid));
+  const [gone, setGone] = useState<string | null>(null);
+  const handled = useRef<string | null>(null);
+  const { reload: reloadOffers } = offers;
+  // Chamada (ONEMA CALL): recebe a lista desta tela; recusas pela chamada saem da lista e atualizam as ofertas.
+  useEffect(() => { if (offers.data) window.dispatchEvent(new CustomEvent(OFFERS_EVENT, { detail: offers.data })); }, [offers.data]);
+  useEffect(() => () => { window.dispatchEvent(new CustomEvent(OFFERS_EVENT, { detail: null })); }, []);
+  useEffect(() => {
+    const on = () => { setDeclining(pendingDeclineIds(uid)); reloadOffers(); };
+    window.addEventListener(CALL_CHANGED_EVENT, on);
+    return () => window.removeEventListener(CALL_CHANGED_EVENT, on);
+  }, [uid, reloadOffers]);
+  // Oferta aberta pela chamada: destaca e rola até ela; se não estiver mais na lista, avisa.
+  useEffect(() => {
+    if (!target || !offers.data || handled.current === target) return;
+    handled.current = target;
+    takeOpenOffer();
+    const el = document.getElementById(`oferta-${target}`);
+    if (el && !declining.has(target)) { setGone(null); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.focus({ preventScroll: true }); }
+    else setGone(target);
+  }, [target, offers.data, declining]);
+  const list: any[] = (offers.data?.offers ?? []).filter((o: any) => !declining.has(o.id));
   async function run(url: string, offerId: string) {
     setPending(offerId);
     const r = await act.run('POST', url, {}, { idempotent: true });
@@ -91,7 +124,7 @@ function SpecialistArea() {
   const s = summary.data;
   return (
     <>
-    <SpecialistPanel offers={offers.data} onOffersChange={offers.reload} />
+    <SpecialistPanel offers={offers.data ? { ...offers.data, offers: list } : offers.data} onOffersChange={offers.reload} />
     <SpecialistAlertsSection />
     <section id="ofertas" className="mt">
       <p className="small muted">{s.note}</p>
@@ -105,11 +138,13 @@ function SpecialistArea() {
             <h2>Ofertas disponíveis</h2>
             <p className="small muted">{offers.data.rule}</p>
             {offers.data.available === false && <div className="caution small">Você está indisponível: novas ofertas estão pausadas.</div>}
+            {offers.data.partnerTerm?.required && <div className="caution small" role="alert">{offers.data.partnerTerm.message} <Link className="btn sm deep" to="/especialista/termo">Ler e aceitar o novo termo</Link></div>}
             <OfflineNotice offline={offers.offline} />
-            {act.error && ['OFFER_FILLED', 'OFFER_UNAVAILABLE'].includes(act.error.code) ? <div className="caution small" role="status">Esta oferta já foi preenchida.</div> : <Alert error={act.error} />}
-            {!offers.data.offers.length ? <Empty title="Nenhuma oferta no momento." /> : (
-              <ul className="list">{offers.data.offers.map((o: any) => (
-                <li key={o.id}>
+            {(act.error && ['OFFER_FILLED', 'OFFER_UNAVAILABLE'].includes(act.error.code)) || (gone && gone === target) ? <div className="caution small" role="status">Oferta não está mais disponível</div> : <Alert error={act.error} />}
+            {declining.size > 0 && <p className="small muted" role="status">Recusa feita pela chamada aguardando confirmação do servidor; a oferta não aparece para você enquanto isso.</p>}
+            {!list.length ? <Empty title="Nenhuma oferta no momento." /> : (
+              <ul className="list">{list.map((o: any) => (
+                <li key={o.id} id={`oferta-${o.id}`} tabIndex={-1} className={o.id === target ? 'offer-target' : undefined}>
                   <div className="row between"><strong>{o.label}</strong><strong className="green-text">{money(o.unit_payout_cents)}</strong></div>
                   <div className="small muted">{o.item_code} · {o.item_name} · {o.modality === 'REMOTO' ? 'remoto' : 'presencial'} · {o.region ?? 'região a confirmar'}</div>
                   <div className="small"><strong>Janela:</strong> {o.windowText ?? `${WHEN[o.when_pref] ?? ''}${o.when_date ? ` ${o.when_date.split('-').reverse().join('/')}` : ''}`}</div>
@@ -126,20 +161,7 @@ function SpecialistArea() {
           <div className="surface" id="atendimentos">
             <h2>Meus atendimentos</h2>
             {!offers.data.mine.length ? <Empty title="Você ainda não aceitou atendimentos." /> : (
-              <ul className="list">{offers.data.mine.map((m: any) => (
-                <li key={m.id}>
-                  <div className="row between"><strong>{m.label}</strong><span>{money(m.unit_payout_cents)}</span></div>
-                  <div className="small muted">{m.item_code} · aceito em {dateTime(m.accepted_at)}{m.completed_at ? ` · concluído em ${dateTime(m.completed_at)}` : ''}</div>
-                  <div className="row mt">
-                    <Badge tone={m.status === 'CONCLUIDO' ? 'dark' : m.status === 'CANCELADO' ? 'red' : ['AGUARDANDO_PACIENTE', 'ALTERACAO_SOLICITADA'].includes(m.state?.code) ? 'orange' : ''}>{m.state?.label ?? m.status}</Badge>
-                    {m.status === 'ACEITO' && m.state?.detail && <span className="small muted">{m.state.detail}</span>}
-                    {m.payout_status && <Badge tone="blue">Repasse {({ A_LIQUIDAR: 'aguardando validação', VALIDADO: 'validado', PROGRAMADO: 'programado', ENVIADO: 'enviado', CONFIRMADO: 'pago', CANCELADO: 'cancelado' } as Record<string, string>)[m.payout_status] ?? 'em análise'}</Badge>}
-                    {m.stars && <span className="stars" role="img" aria-label={`${m.stars} estrelas`}>{[1, 2, 3, 4, 5].map((i) => <IconStar key={i} size={16} filled={i <= m.stars} />)}</span>}
-                    {m.status === 'ACEITO' && <span className="small muted">{m.started_at ? 'Iniciado' : m.modality === 'PRESENCIAL' ? 'Aguardando início' : 'Remoto'}{m.evolution_status === 'ASSINADA' ? ' · evolução assinada' : ''}</span>}
-                    {m.status === 'ACEITO' && <Link className="btn sm green" to={`/especialista/atendimentos/${m.id}`}>Abrir atendimento</Link>}
-                  </div>
-                </li>
-              ))}</ul>
+              <ul className="list">{offers.data.mine.map((m: any) => <VisitItem key={m.id} m={m} />)}</ul>
             )}
           </div>
         </div>

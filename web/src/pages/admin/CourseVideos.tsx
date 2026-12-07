@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type ApiError } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { useApi } from '../../lib/hooks';
+import { releaseVersion } from './releaseVersion';
 import { uploadInParts } from '../../lib/upload';
 import { Alert, Badge, Button, ErrorState, Loading, PageHeader } from '../../ui/ui';
 import { C05VideoSection } from './C05VideoSection';
@@ -45,6 +47,9 @@ export function CourseVideosPage() {
   const [done, setDone] = useState<Record<string, string>>({});
   const [skipped, setSkipped] = useState<Record<string, Skipped[]>>({});
   const [lessonsOf, setLessonsOf] = useState<Record<string, any[]>>({});
+  const [released, setReleased] = useState<Record<string, boolean>>({});
+  const { has } = useAuth();
+  const canRelease = has('AVALIADOR_RT') && has('ADMIN_ACADEMY');
   const setRow = (code: string, i: number, patch: Partial<Row>) => setRows((r) => ({ ...r, [code]: r[code].map((x, k) => (k === i ? { ...x, ...patch } : x)) }));
   const removeRow = (code: string, i: number) => setRows((r) => ({ ...r, [code]: r[code].filter((_, k) => k !== i) }));
   if (loading && !data) return <Loading />;
@@ -53,7 +58,7 @@ export function CourseVideosPage() {
   async function draftFor(code: string) {
     const c = data.courses.find((x: any) => x.code === code);
     const review = c.versions.find((v: any) => v.state === 'IN_REVIEW');
-    if (review) throw Object.assign(new Error(`O curso ${code} já tem uma versão em revisão do RT. Aguarde a aprovação ou devolução antes de enviar novos vídeos.`), { code: 'IN_REVIEW' });
+    if (review) throw Object.assign(new Error(`O curso ${code} já tem vídeos enviados aguardando liberação. Clique em “Liberar aulas para os alunos” (ou devolva a versão) antes de enviar novos vídeos.`), { code: 'IN_REVIEW' });
     const draft = c.versions.find((v: any) => v.state === 'DRAFT');
     const id = draft?.id ?? (await api<any>('POST', '/api/admin/academy/course-versions', { courseCode: code })).id;
     return await api<any>('GET', `/api/admin/academy/course-versions/${id}`);
@@ -103,6 +108,14 @@ export function CourseVideosPage() {
     } catch (e) { setErr({ ...err, [code]: e as ApiError }); } finally { setBusy(null); }
   }
 
+  /** Aprovação RT + publicação numa ação só (com confirmação quando o próprio RT enviou). */
+  async function release(code: string, v: any) {
+    setBusy(code); setErr({ ...err, [code]: null });
+    try {
+      if (await releaseVersion(v.id, v.state)) { setReleased({ ...released, [code]: true }); setDone({ ...done, [code]: '' }); setRows({ ...rows, [code]: [] }); reload(); }
+    } catch (e) { setErr({ ...err, [code]: e as ApiError }); } finally { setBusy(null); }
+  }
+
   return (
     <>
       <PageHeader kicker="ONEMA Academy" title="Vídeos das aulas (envio em lote)" back={{ to: '/admin/conteudo', label: 'Catálogo' }}>
@@ -115,7 +128,23 @@ export function CourseVideosPage() {
         return (
           <section key={c.code} className="surface">
             <div className="row between"><h2 className="mb0">{c.code} · {pub?.title ?? c.versions[0]?.title}</h2>
-              {c.versions.find((v: any) => v.state === 'IN_REVIEW') && <Badge tone="orange">Em revisão do RT</Badge>}</div>
+              {c.versions.find((v: any) => v.state === 'IN_REVIEW') && <Badge tone="orange">Aguardando liberação</Badge>}</div>
+            {(() => {
+              const pending = c.versions.find((v: any) => v.state === 'IN_REVIEW' || v.state === 'APPROVED');
+              if (released[c.code] && !pending) return <div className="success mt" role="status">Aulas liberadas: os alunos já veem os vídeos novos.</div>;
+              if (!pending) return null;
+              return (
+                <div className="caution mt" role="status">
+                  <strong>Vídeos enviados aguardando liberação</strong> (versão {pending.version}, {pending.state === 'APPROVED' ? 'aprovada, falta publicar' : 'aguardando aprovação do RT'}).
+                  {canRelease ? (
+                    <div className="row mt">
+                      <Button className="green" busy={busy === c.code} disabled={!!busy} onClick={() => release(c.code, pending)}>Liberar aulas para os alunos</Button>
+                      <Link className="btn secondary sm" to={`/admin/conteudo/versoes/${pending.id}`}>Revisar antes</Link>
+                    </div>
+                  ) : <p className="small mb0">O RT abre a <Link to={`/admin/conteudo/versoes/${pending.id}`}>versão</Link>, aprova e publica.</p>}
+                </div>
+              );
+            })()}
             <label className="btn sm secondary mt upload-btn">{list.length ? 'Escolher outros vídeos' : 'Escolher os vídeos deste curso'}
               <input type="file" multiple accept="video/mp4,video/webm" className="sr-only" disabled={!!busy} onChange={(e) => { const picked = Array.from(e.target.files ?? []); e.target.value = ''; void pick(c.code, picked); }} /></label>
             {(skipped[c.code]?.length ?? 0) > 0 && (
@@ -153,7 +182,7 @@ export function CourseVideosPage() {
             )}
             <Alert error={err[c.code] ?? null} />
             {err[c.code] && Array.isArray((err[c.code] as any)?.details) && <ul className="small">{(err[c.code] as any).details.map((d: string) => <li key={d}>{d}</li>)}</ul>}
-            {done[c.code] && <div className="success mt" role="status">Vídeos enviados e versão enviada para o RT. O RT abre a <Link to={`/admin/conteudo/versoes/${done[c.code]}`}>versão</Link> e clica em “Aprovar versão (RT)” (os vídeos são aprovados junto); depois o Admin Academy clica em “Publicar”.</div>}
+            {done[c.code] && <div className="success mt" role="status">Vídeos enviados. {canRelease ? 'Agora clique em “Liberar aulas para os alunos” acima.' : <>O RT abre a <Link to={`/admin/conteudo/versoes/${done[c.code]}`}>versão</Link>, aprova e publica.</>}</div>}
           </section>
         );
       })}

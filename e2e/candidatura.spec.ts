@@ -60,6 +60,12 @@ test('candidatura de especialista', async ({ page }, info) => {
   }
   const a11y = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
   expect(a11y.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+  // Termo de Adesão, Parceria e Responsabilidade Profissional v1.2: envio só após marcar a caixa e confirmar o aceite
+  await expect(page.getByRole('button', { name: 'Enviar para análise' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Confirmar aceite' })).toBeDisabled();
+  await page.locator('label', { hasText: 'Li e aceito o Termo de Adesão, Parceria e Responsabilidade Profissional ONEMA ONE' }).locator('input').check();
+  await page.getByRole('button', { name: 'Confirmar aceite' }).click();
+  await expect(page.getByText('Aceite registrado em')).toBeVisible();
   await page.getByRole('button', { name: 'Enviar para análise' }).click();
   await expect(page.getByText('Em análise').first()).toBeVisible();
   await shot(page, 'evid-candidatura', p);

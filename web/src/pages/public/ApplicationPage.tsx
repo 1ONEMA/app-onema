@@ -6,6 +6,7 @@ import { dateTime } from '../../lib/format';
 import { Alert, Badge, Button, ErrorState, Field, Loading, fieldError } from '../../ui/ui';
 import { IconCheck } from '../../ui/icons';
 import { LegalLink } from '../../ui/LegalDialog';
+import { PartnerTermAcceptance } from '../care/PartnerTerm';
 
 const STATUS: Record<string, { label: string; tone: string; text: string }> = {
   RASCUNHO: { label: 'Rascunho', tone: 'dark', text: 'Complete seus dados, envie os documentos e clique em "Enviar para análise".' },
@@ -36,6 +37,7 @@ export function ApplicationPage() {
   const [upErr, setUpErr] = useState<ApiError | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
   const reopen = useSubmit<any>();
+  const [termOk, setTermOk] = useState(false);
   const [f, setF] = useState({ fullName: '', cpf: '', corenNumber: '', corenUf: 'SP', professionalCategory: 'ENFERMEIRO', states: ['SP'] as string[],
     address: { cep: '', street: '', number: '', noNumber: false, complement: '', district: '', city: 'São Paulo', uf: 'SP' }, phone: '', regions: '', needs: [] as string[], availability: '', consent: false, dataTerm: false });
   useEffect(() => { document.title = 'Candidatura ONEMA ONE · ONEMA SAÚDE'; }, []);
@@ -159,11 +161,14 @@ export function ApplicationPage() {
               );
             })}
           </ul>
+          {/* Termo de Adesão, Parceria e Responsabilidade Profissional (v1.2): aceite da versão vigente obrigatório para enviar. */}
+          {editable && <PartnerTermAcceptance context="CANDIDATURA" scroll onStatus={(st) => setTermOk(!st.required)} />}
           <Alert error={upErr ?? send.error} />
           {editable && (
-            <div className="flow-actions"><Button className="green lg" busy={send.busy} disabled={a.missingDocuments.length > 0} onClick={finish}>Enviar para análise</Button></div>
+            <div className="flow-actions"><Button className="green lg" busy={send.busy} disabled={a.missingDocuments.length > 0 || !termOk} onClick={finish}>Enviar para análise</Button></div>
           )}
           {a.missingDocuments.length > 0 && editable && <p className="small muted right">Faltam: {a.missingDocuments.map((m: string) => LABEL[m] ?? m).join(', ')}.</p>}
+          {editable && !termOk && <p className="small muted right">Leia e confirme o aceite do Termo de Adesão, Parceria e Responsabilidade Profissional para enviar.</p>}
         </section>
       )}
       {a?.history?.length > 0 && (
