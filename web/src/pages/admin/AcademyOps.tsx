@@ -3,6 +3,7 @@ import { useAuth } from '../../lib/auth';
 import { date, dateTime, label, money } from '../../lib/format';
 import { useApi, useSubmit } from '../../lib/hooks';
 import { Alert, Badge, Button, Dialog, Empty, ErrorState, Field, Loading, PageHeader } from '../../ui/ui';
+import { PartnerTermSection } from './PartnerTermSection';
 
 export function CredentialingPage() {
   const { has } = useAuth();
@@ -241,6 +242,7 @@ export function PartnerValidationPage() {
           </li>
         ))}</ul>
       )}
+      <PartnerTermSection />
     </>
   );
 }

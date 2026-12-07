@@ -1,7 +1,7 @@
 /** Validação documental de parceiros (guia ONEMA v1.0) — critérios de aceite e casos de teste do pacote. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { Client, all, loginAs, one, run, setup } from './helpers.ts';
+import { Client, acceptPartnerTerm, all, loginAs, one, run, setup } from './helpers.ts';
 import { runPartnerRevalidation } from '../src/modules/specialist/routes.ts';
 
 let app: FastifyInstance;
@@ -24,6 +24,7 @@ async function candidate(email = 'bia.parceira@exemplo.test', docs = ['FOTO', 'P
   const c = new Client(app);
   expect((await c.req('POST', '/api/auth/register', { name: 'Bia Enfermeira Fictícia', email, password: 'SenhaFicticia2026' })).status).toBe(201);
   expect((await c.put('/api/specialist/application', FORM)).status).toBe(200);
+  await acceptPartnerTerm(c);
   for (const k of docs) expect((await upload(c, k, k === 'PROVA_VIVA' ? PNG : PDF)).statusCode).toBe(200);
   return c;
 }

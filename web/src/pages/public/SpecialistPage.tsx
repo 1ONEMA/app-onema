@@ -105,6 +105,7 @@ function SpecialistArea() {
             <h2>Ofertas disponíveis</h2>
             <p className="small muted">{offers.data.rule}</p>
             {offers.data.available === false && <div className="caution small">Você está indisponível: novas ofertas estão pausadas.</div>}
+            {offers.data.partnerTerm?.required && <div className="caution small" role="alert">{offers.data.partnerTerm.message} <Link className="btn sm deep" to="/especialista/termo">Ler e aceitar o novo termo</Link></div>}
             <OfflineNotice offline={offers.offline} />
             {act.error && ['OFFER_FILLED', 'OFFER_UNAVAILABLE'].includes(act.error.code) ? <div className="caution small" role="status">Esta oferta já foi preenchida.</div> : <Alert error={act.error} />}
             {!offers.data.offers.length ? <Empty title="Nenhuma oferta no momento." /> : (

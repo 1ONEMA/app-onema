@@ -88,4 +88,12 @@ export async function loginAs(app: FastifyInstance, key: DemoKey) {
   return c;
 }
 
+/** Aceite do Termo de Adesão, Parceria e Responsabilidade Profissional vigente (como na tela: versão + hash exibidos). */
+export async function acceptPartnerTerm(c: Client, context: 'CANDIDATURA' | 'REACEITE' | 'PAINEL' = 'CANDIDATURA') {
+  const t = (await c.get('/api/specialist/partner-term')).body.term;
+  const r = await c.post('/api/specialist/partner-term/accept', { version: t.version, contentHash: t.contentHash, accepted: true, context });
+  if (r.status !== 200) throw new Error(`partner term accept failed ${r.status} ${JSON.stringify(r.body)}`);
+  return r;
+}
+
 export { all, one, run };

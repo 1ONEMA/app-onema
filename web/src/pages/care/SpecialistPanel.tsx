@@ -6,6 +6,7 @@ import { api } from '../../lib/api';
 import { prepareUpload } from '../../lib/files';
 import { Alert, Badge, Button, ErrorState, Loading } from '../../ui/ui';
 import { emitPhotoChanged } from '../../lib/photo-events';
+import { PartnerTermBanner } from './PartnerTerm';
 
 const JOURNEY: Record<string, string> = { NAO_INICIADA: 'Jornada de integração não iniciada', EM_ANDAMENTO: 'Jornada de integração em andamento', CONCLUIDA: 'Jornada de integração concluída' };
 const WHEN: Record<string, string> = { AGORA: 'Agora', HOJE: 'Hoje', PROXIMOS_DIAS: 'Próximos dias', AGENDAR: '' };
@@ -56,6 +57,7 @@ export function SpecialistPanel({ offers, onOffersChange }: { offers: any; onOff
         <Badge tone={data.status === 'ATIVO_APTO' ? '' : data.status === 'SUSPENSO' ? 'red' : 'orange'}>{data.status === 'ATIVO_APTO' ? 'Ativo e apto' : data.status === 'INAPTO' ? 'Credenciamento não aprovado' : data.validation?.label ?? 'Em habilitação'}</Badge></div>
       {data.status !== 'ATIVO_APTO' && data.validation && <p className="small caution">Cadastro: <strong>{data.validation.label}</strong>. Novos atendimentos ficam bloqueados até a liberação. <Link to="/especialista/candidatura">Ver meu cadastro</Link></p>}
       {data.status === 'ATIVO_APTO' && data.validation?.nextRevalidationAt && <p className="small muted">Próxima revalidação do cadastro: {new Date(data.validation.nextRevalidationAt).toLocaleDateString('pt-BR')}.</p>}
+      <PartnerTermBanner />
       <div className="sp-cards">
         <article className="sp-card">
           <div className="sp-tag">1 · ONEMA ACADEMY</div>

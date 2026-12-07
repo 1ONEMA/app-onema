@@ -17,6 +17,7 @@ import { getObject, putObject } from '../../lib/storage.ts';
 import { lookupHash, openField, sealField } from '../../lib/security.ts';
 import { validCpf } from '../../lib/cpf.ts';
 import { recordAcceptance } from '../legal.ts';
+import { partnerTermOk } from './partner-term.ts';
 import { nowIso, sha256, uid } from '../../lib/util.ts';
 import { notify } from '../prime/core.ts';
 import { PARTNER_STATE_LABEL, REQUIRED_CHECKS, partnerState, revalidationDays, revalidationDueAt } from './validation.ts';
@@ -211,6 +212,8 @@ export async function specialistRoutes(app: FastifyInstance) {
       if (!row.address_sealed) throw unprocessable('ADDRESS_REQUIRED', 'Informe o endereço residencial completo e salve os dados.');
       if (row.professional_category !== 'ENFERMEIRO') throw unprocessable('CATEGORY_NOT_ALLOWED', 'A rede ONEMA ONE é formada somente por Enfermeiras(os).');
       if (!row.professional_category || !row.states_json) throw unprocessable('PROFESSIONAL_DATA_REQUIRED', 'Informe a categoria profissional e os estados em que pretende atender e salve os dados.');
+      // Termo de Adesão, Parceria e Responsabilidade Profissional (v1.2): aceite da versão vigente é obrigatório para enviar.
+      if (!(await partnerTermOk(a.userId))) throw unprocessable('PARTNER_TERM_REQUIRED', 'Leia e aceite o Termo de Adesão, Parceria e Responsabilidade Profissional ONEMA ONE antes de enviar a candidatura.');
       await run(`UPDATE specialist_applications SET status = 'ENVIADA', submitted_at = ?, updated_at = ? WHERE id = ?`, now, now, row.id);
       await event(row.id, a.userId, 'ENVIADA', null, row.review_reason);
       await audit({ actorId: a.userId, action: 'SPECIALIST_APPLICATION_SUBMITTED', subjectType: 'specialist_application', subjectId: row.id, correlationId: req.correlationId });

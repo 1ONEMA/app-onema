@@ -1844,4 +1844,15 @@ ALTER TABLE users ADD COLUMN address_sealed TEXT;
 ALTER TABLE academy_activities ADD COLUMN content_json TEXT;
 ALTER TABLE academy_activity_steps ADD COLUMN content_json TEXT;
 ` },
+  { name: '032_termo_especialista_v12', sql: `
+-- 032: Termo de Adesão, Parceria e Responsabilidade Profissional (ONEMA-JUR-ESP-001 v1.2, 04/12/2026).
+-- Aceite versionado: texto aceito (snapshot imutável em legal_texts) e evidência técnica proporcional (hashes de IP e
+-- navegador, sessão autenticada). O aceite de cada oferta guarda a versão do termo vigente aceita naquele momento.
+ALTER TABLE legal_acceptances ADD COLUMN legal_text_id TEXT REFERENCES legal_texts(id);
+ALTER TABLE legal_acceptances ADD COLUMN evidence_json TEXT;
+CREATE INDEX ix_legal_acceptances_code ON legal_acceptances(code, version);
+ALTER TABLE care_events ADD COLUMN partner_term_version TEXT;
+ALTER TABLE care_events ADD COLUMN partner_term_hash TEXT;
+ALTER TABLE tele_episodes ADD COLUMN partner_term_version TEXT;
+` },
 ];
