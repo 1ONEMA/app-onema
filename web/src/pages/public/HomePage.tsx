@@ -229,7 +229,7 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="prime-band">
+      <section className="prime-band" id="prime">
         <div className="prime-copy">
           <div className="row prime-brand"><AppIcon size={60} /><span className="eyebrow-teal light">Benefícios e conveniência</span></div>
           <h2>ONEMA <span className="teal">PRIME</span></h2>

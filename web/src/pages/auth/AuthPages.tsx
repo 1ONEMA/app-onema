@@ -5,6 +5,7 @@ import { useSubmit } from '../../lib/hooks';
 import { Alert, Button, Field, fieldError } from '../../ui/ui';
 import { PasswordField } from '../../ui/PasswordField';
 import { Kary } from '../../ui/Kary';
+import { BottomNav } from '../../Layout';
 
 /** Grafismo geométrico do manual (semicírculos Deep Blue / Health Green). */
 export function Pattern() {
@@ -48,6 +49,7 @@ export function AuthLayout({ title, children }: { title: string; children: React
           </div>
         </div>
       </main>
+      <BottomNav />
       <Kary />
     </div>
   );
@@ -62,6 +64,8 @@ export function LoginPage() {
   const { run, busy, error } = useSubmit<Me>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  // "Sou paciente" / "Sou especialista": só orienta o cadastro; o perfil validado vem do servidor após autenticar.
+  const [who, setWho] = useState<'paciente' | 'especialista'>(params.get('perfil') === 'especialista' ? 'especialista' : 'paciente');
   if (me?.user && !busy) return <Navigate to={me.mfa?.pending ? '/mfa' : safeReturn(params.get('voltar'))} replace />;
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -69,7 +73,11 @@ export function LoginPage() {
     if (r) { setMe(r); nav(r.mfa?.pending ? `/mfa?voltar=${encodeURIComponent(safeReturn(params.get('voltar')))}` : safeReturn(params.get('voltar')), { replace: true }); }
   }
   return (
-    <AuthLayout title="Entrar">
+    <AuthLayout title="Acesse sua conta">
+      <div className="login-choice" role="group" aria-label="Como você quer entrar">
+        <button type="button" aria-pressed={who === 'paciente'} onClick={() => setWho('paciente')}><b>Sou paciente</b><span>Acessar meus cuidados</span></button>
+        <button type="button" aria-pressed={who === 'especialista'} onClick={() => setWho('especialista')}><b>Sou especialista</b><span>Acessar ONEMA ONE</span></button>
+      </div>
       <form onSubmit={submit} noValidate>
         <Alert error={error} />
         <Field label="E-mail"><input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
@@ -77,8 +85,10 @@ export function LoginPage() {
         <Button type="submit" className="block deep" busy={busy}>Entrar</Button>
       </form>
       <p className="mt small"><Link to="/esqueci-senha">Esqueci minha senha</Link></p>
-      <p className="small">Paciente sem conta? <Link to="/cadastro">Criar cadastro</Link></p>
-      <p className="small muted">Especialistas e equipes ONEMA recebem acesso pela administração.</p>
+      {who === 'paciente'
+        ? <p className="small">Ainda não tem conta? <Link to={`/cadastro${params.get('voltar') ? `?voltar=${encodeURIComponent(params.get('voltar')!)}` : ''}`}>Criar cadastro de paciente</Link></p>
+        : <p className="small">Ainda não faz parte da rede? <Link to="/cadastro?perfil=especialista">Quero ser ONEMA ONE</Link> · <Link to="/especialista">Conheça a rede ONEMA ONE</Link></p>}
+      <p className="small muted">Equipes internas ONEMA recebem acesso pela administração.</p>
     </AuthLayout>
   );
 }

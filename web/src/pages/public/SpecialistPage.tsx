@@ -10,6 +10,7 @@ import { HeroPattern } from './HomePage';
 import { SpecialistAlertsSection } from '../carteira/CarteiraPages';
 import { SpecialistPanel } from '../care/SpecialistPanel';
 import { CALL_CHANGED_EVENT, OFFERS_EVENT, pendingDeclineIds, takeOpenOffer } from '../../ui/OfferCall';
+import { VisitItem } from '../care/SpecialistScreens';
 
 const WHEN: Record<string, string> = { AGORA: 'Agora', HOJE: 'Hoje', PROXIMOS_DIAS: 'Próximos dias', AGENDAR: 'Data agendada' };
 
@@ -160,20 +161,7 @@ function SpecialistArea() {
           <div className="surface" id="atendimentos">
             <h2>Meus atendimentos</h2>
             {!offers.data.mine.length ? <Empty title="Você ainda não aceitou atendimentos." /> : (
-              <ul className="list">{offers.data.mine.map((m: any) => (
-                <li key={m.id}>
-                  <div className="row between"><strong>{m.label}</strong><span>{money(m.unit_payout_cents)}</span></div>
-                  <div className="small muted">{m.item_code} · aceito em {dateTime(m.accepted_at)}{m.completed_at ? ` · concluído em ${dateTime(m.completed_at)}` : ''}</div>
-                  <div className="row mt">
-                    <Badge tone={m.status === 'CONCLUIDO' ? 'dark' : m.status === 'CANCELADO' ? 'red' : ['AGUARDANDO_PACIENTE', 'ALTERACAO_SOLICITADA'].includes(m.state?.code) ? 'orange' : ''}>{m.state?.label ?? m.status}</Badge>
-                    {m.status === 'ACEITO' && m.state?.detail && <span className="small muted">{m.state.detail}</span>}
-                    {m.payout_status && <Badge tone="blue">Repasse {({ A_LIQUIDAR: 'aguardando validação', VALIDADO: 'validado', PROGRAMADO: 'programado', ENVIADO: 'enviado', CONFIRMADO: 'pago', CANCELADO: 'cancelado' } as Record<string, string>)[m.payout_status] ?? 'em análise'}</Badge>}
-                    {m.stars && <span className="stars" role="img" aria-label={`${m.stars} estrelas`}>{[1, 2, 3, 4, 5].map((i) => <IconStar key={i} size={16} filled={i <= m.stars} />)}</span>}
-                    {m.status === 'ACEITO' && <span className="small muted">{m.started_at ? 'Iniciado' : m.modality === 'PRESENCIAL' ? 'Aguardando início' : 'Remoto'}{m.evolution_status === 'ASSINADA' ? ' · evolução assinada' : ''}</span>}
-                    {m.status === 'ACEITO' && <Link className="btn sm green" to={`/especialista/atendimentos/${m.id}`}>Abrir atendimento</Link>}
-                  </div>
-                </li>
-              ))}</ul>
+              <ul className="list">{offers.data.mine.map((m: any) => <VisitItem key={m.id} m={m} />)}</ul>
             )}
           </div>
         </div>

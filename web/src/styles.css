@@ -878,3 +878,48 @@ h3 { font-weight: 600; letter-spacing: -0.01em; }
 .closing-summary h2 { text-transform: none; }
 .plan-done { opacity: .9; background: #f3f6f9; border-radius: 10px; padding: 10px 12px; }
 .h4 { font-size: 1.02rem; margin: 0 0 6px; }
+
+/* Navegação por perfil (Ajustes de Telas, 29/11/2026): rodapé com 4 itens e ícones oficiais; aba ativa em fundo claro */
+.bottomnav { background: #fff; border-top: 1px solid #D7E3ED; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 4px; }
+.bottomnav a { color: var(--deep); font-size: 13px; font-weight: 650; gap: 4px; min-height: 64px; padding: 6px 2px 6px; border-radius: 14px; justify-content: center; text-align: center; line-height: 1.15; }
+.bottomnav a:focus-visible { outline: 3px solid var(--green); outline-offset: 1px; }
+.bottomnav .bn-icon { width: 40px; height: 40px; border-radius: 10px; overflow: hidden; }
+.bottomnav .bn-img { width: 40px; height: 40px; display: block; object-fit: cover; border-radius: 10px; }
+.bottomnav a.active { background: #E0EAF6; color: var(--deep); }
+.bottomnav a.active .bn-icon { background: var(--deep); }
+.top-ident { font-size: 12px; font-weight: 700; letter-spacing: .08em; color: #526B80; text-transform: uppercase; white-space: nowrap; }
+@media (max-width: 380px) { .top-ident { font-size: 11px; letter-spacing: .04em; } }
+
+/* Telas por perfil: tiles grandes (público 40–60+), Bem-estar, Minha Saúde, Agenda e Meu Painel */
+.screen-title { font-size: clamp(26px, 6vw, 34px); margin: 4px 0 6px; }
+.screen-lead { font-size: 17px; color: #3B4E6B; margin: 0 0 14px; }
+.nav-tiles { display: grid; gap: 12px; grid-template-columns: 1fr; margin: 12px 0 18px; }
+@media (min-width: 760px) { .nav-tiles { grid-template-columns: 1fr 1fr; } }
+.nav-tile { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 72px; padding: 16px 18px; background: #fff; border: 1px solid #D7E3ED; border-radius: 16px; color: var(--ink); text-decoration: none; }
+a.nav-tile:hover { box-shadow: var(--shadow-lg); }
+a.nav-tile:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+.nav-tile b { display: block; color: var(--deep); font-size: 18px; }
+.nav-tile span.sub { display: block; font-size: 16px; color: #526B80; margin-top: 2px; }
+.nav-tile .chev { color: var(--deep); font-size: 22px; flex: 0 0 auto; }
+.section-title { font-size: 22px; margin: 22px 0 8px; }
+.prep-card { background: #fff; border: 1px solid #D7E3ED; border-radius: 16px; padding: 16px 18px; margin: 10px 0; font-size: 16.5px; color: #3B4E6B; }
+.prep-card .tag { color: #007E76; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 6px; }
+.big-text { font-size: 17px; }
+.visit-filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 12px; }
+.visit-filters button { flex: 1 1 0; min-height: 44px; border: 1px solid #D7E3ED; background: #fff; color: var(--deep); border-radius: 10px; font: inherit; font-weight: 650; cursor: pointer; }
+.visit-filters button[aria-pressed="true"] { background: var(--deep); color: #fff; border-color: var(--deep); }
+.month-cal { background: #fff; border: 1px solid #D7E3ED; border-radius: 16px; padding: 14px; }
+.month-cal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.month-cal-head h3 { margin: 0; }
+.month-cal-head button { min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid #D7E3ED; background: #fff; color: var(--deep); font-size: 20px; cursor: pointer; }
+.month-cal table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.month-cal th { background: none; text-transform: none; font-size: 13px; color: #526B80; padding: 4px 0; text-align: center; letter-spacing: 0; }
+.month-cal td { text-align: center; padding: 2px; border: 0; }
+.month-cal td span { display: grid; place-items: center; min-height: 40px; border-radius: 10px; font-size: 15px; }
+.month-cal td.has span { background: var(--deep); color: #fff; font-weight: 700; }
+.month-cal td.today span { box-shadow: inset 0 0 0 2px var(--green); }
+.login-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 14px; }
+.login-choice button { min-height: 64px; border-radius: 14px; border: 1px solid #D7E3ED; background: #fff; color: var(--deep); font: inherit; text-align: left; padding: 10px 12px; cursor: pointer; }
+.login-choice button b { display: block; font-size: 16px; }
+.login-choice button span { display: block; font-size: 13.5px; color: #526B80; }
+.login-choice button[aria-pressed="true"] { border: 2px solid var(--deep); background: #EEF4FF; }

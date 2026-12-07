@@ -490,6 +490,23 @@ export async function careRoutes(app: FastifyInstance) {
     };
   });
 
+  /** Atendimentos aceitos pela especialista (mesmo registro das ofertas, da Agenda, do Meu Painel e do Início). */
+  const specialistEvents = async (userId: string) => {
+    const mineRows = await all<any>(`SELECT e.id, e.label, e.modality, e.unit_payout_cents, e.region, e.status, e.accepted_at, e.completed_at, e.started_at, o.item_code, o.item_name,
+        e.call_scheduled_at, e.schedule_status, e.schedule_change_at, e.window_start, e.window_end, e.window_label, e.attention, e.plan_validated_at,
+        (SELECT v.status FROM care_evolutions v WHERE v.event_id = e.id) AS evolution_status,
+        p.status AS payout_status, (SELECT stars FROM specialist_reviews s WHERE s.event_id = e.id) AS stars
+        FROM care_events e JOIN service_orders o ON o.id = e.order_id LEFT JOIN payout_entries p ON p.event_id = e.id
+        WHERE e.specialist_id = ? ORDER BY e.accepted_at DESC LIMIT 100`, userId);
+    return mineRows.map(({ attention, plan_validated_at, ...m }: any) => ({ ...m, state: eventState({ ...m, attention, plan_validated_at }) }));
+  };
+
+  /** Histórico e agenda da especialista: só leitura, sem varrer ofertas; vazio enquanto não houver atendimentos aceitos. */
+  app.get('/api/care/specialist/my-events', async (req) => {
+    const a = requireRoles(req, ['ESPECIALISTA']);
+    return { mine: await specialistEvents(a.userId) };
+  });
+
   /** Ofertas: evento, ato, requisitos e repasse integral. Sem preço ao paciente, desconto ou margem. */
   app.get('/api/care/specialist/offers', async (req) => {
     const a = await specialist(req);
@@ -511,13 +528,7 @@ export async function careRoutes(app: FastifyInstance) {
     // A oferta informa a janela vigente (data completa); "Hoje" só como complemento enquanto couber.
     const offers = rows.map(({ reference_specialist_id, ...o }: any) => ({ ...o, reserved: reference_specialist_id === a.userId,
       windowText: o.window_start && o.window_end ? windowDisplay(o.window_start, o.window_end, o.window_label) : null }));
-    const mineRows = await all<any>(`SELECT e.id, e.label, e.modality, e.unit_payout_cents, e.region, e.status, e.accepted_at, e.completed_at, e.started_at, o.item_code, o.item_name,
-        e.call_scheduled_at, e.schedule_status, e.schedule_change_at, e.window_start, e.window_end, e.window_label, e.attention, e.plan_validated_at,
-        (SELECT v.status FROM care_evolutions v WHERE v.event_id = e.id) AS evolution_status,
-        p.status AS payout_status, (SELECT stars FROM specialist_reviews s WHERE s.event_id = e.id) AS stars
-        FROM care_events e JOIN service_orders o ON o.id = e.order_id LEFT JOIN payout_entries p ON p.event_id = e.id
-        WHERE e.specialist_id = ? ORDER BY e.accepted_at DESC LIMIT 100`, a.userId);
-    const mine = mineRows.map(({ attention, plan_validated_at, ...m }: any) => ({ ...m, state: eventState({ ...m, attention, plan_validated_at }) }));
+    const mine = await specialistEvents(a.userId);
     return { offers, mine, available: prefs.available, soundAlerts: prefs.soundAlerts, rule: 'Aceite livre e recusa sem penalidade. O mesmo enfermeiro não é obrigatório em todos os eventos do pacote.',
       partnerTerm: termOk ? null : { ...(await partnerTermStatus(a.userId)), message: TERM_REQUIRED_MESSAGE } };
   });
