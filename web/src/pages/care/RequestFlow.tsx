@@ -509,7 +509,8 @@ function Review({ request: r, notice, onEdit, onChange, onPay }: { request: any;
           <div className="price-box">
             <div className="price-line"><span>Preço base</span><strong>{money(q.basePriceCents)}</strong></div>
             <div className="price-line"><span>Adicionais aprovados</span><strong>{q.additions.length ? q.additions.map((a: any) => money(a.cents)).join(' + ') : 'Nenhum'}</strong></div>
-            <div className="price-line"><span>Desconto ONEMA PRIME</span><strong>{q.discountCents ? `− ${money(q.discountCents)}` : money(0)}</strong></div>
+            {q.voucher ? <div className="price-line"><span>ONEMA Voucher · {q.voucher.label}</span><strong>− {money(q.voucher.discountCents)}</strong></div>
+              : <div className="price-line"><span>Desconto ONEMA PRIME</span><strong>{q.discountCents ? `− ${money(q.discountCents)}` : money(0)}</strong></div>}
             {q.noDiscountReason && <p className="small muted mb0">{q.noDiscountReason}</p>}
             <div className="price-line total"><span>Total final</span><strong>{q.pending ? 'Orçamento pendente' : money(q.totalCents)}</strong></div>
           </div>
@@ -537,17 +538,33 @@ function Pay({ request: r, onChange }: { request: any; onChange: (r: any) => voi
   const nav = useNavigate();
   const { status } = useAuth();
   const asaasMode = status?.paymentProvider === 'ASAAS';
-  const [method, setMethod] = useState(asaasMode ? 'ASAAS' : 'SANDBOX_APROVADO');
+  const { data: co, error: coError, reload } = useApi<any>(`/api/care/requests/${r.id}/checkout-options`);
+  const [sandboxOutcome, setSandboxOutcome] = useState('SANDBOX_APROVADO');
+  const [modality, setModality] = useState<'PIX' | 'BOLETO' | 'CREDIT' | 'DEBIT'>('PIX');
+  const [installments, setInstallments] = useState(1);
   const [cpf, setCpf] = useState('');
   const pay = useSubmit<any>();
   const [result, setResult] = useState<any>(null);
-  const total = r.quote.totalCents;
   const changed = useMemo(() => pay.error?.code === 'PRICE_CHANGED' ? pay.error.details?.quote : null, [pay.error]);
+  const options: any[] = co?.options ?? [];
+  const chosen = co?.courtesy ? null : options.find((o) => o.modality === modality && o.installments === (modality === 'CREDIT' ? installments : 1));
+  const credit = options.filter((o) => o.modality === 'CREDIT' && o.available);
+  const total = co?.courtesy ? 0 : chosen?.totalCents ?? r.quote.totalCents;
+  // Primeira modalidade disponível (Pix, salvo indisponibilidade).
+  useEffect(() => {
+    if (!co || co.courtesy) return;
+    const cur = options.find((o) => o.modality === modality && o.available);
+    if (!cur) { const first = options.find((o) => o.available); if (first) { setModality(first.modality); setInstallments(first.installments); } }
+  }, [co]); // eslint-disable-line react-hooks/exhaustive-deps
   async function go() {
-    const res = await pay.run('POST', `/api/care/requests/${r.id}/checkout`,
-      { quoteVersion: r.quoteVersion, paymentMethod: asaasMode ? 'ASAAS' : method, expectedTotalCents: total, ...(cpf ? { payerCpf: cpf } : {}) }, { idempotent: true });
+    const res = await pay.run('POST', `/api/care/requests/${r.id}/checkout`, {
+      quoteVersion: r.quoteVersion, paymentMethod: asaasMode ? 'ASAAS' : sandboxOutcome, expectedTotalCents: total,
+      ...(co?.courtesy ? {} : { modality, ...(modality === 'CREDIT' ? { installments } : {}) }),
+      ...(cpf && !co?.courtesy ? { payerCpf: cpf } : {}),
+    }, { idempotent: true });
     if (!res) return;
     setResult(res);
+    if (res.courtesy) { clearDraft(); nav(`/solicitacoes/${r.id}?confirmado=1`); return; }
     if (res.pending) { openPayment(res.paymentUrl); clearDraft(); nav(`/solicitacoes/${r.id}?pagamento=1`); return; }
     if (res.paid) { clearDraft(); nav(`/solicitacoes/${r.id}?confirmado=1`); }
   }
@@ -562,27 +579,96 @@ function Pay({ request: r, onChange }: { request: any; onChange: (r: any) => voi
       onChange(fresh.request);
     } catch (e) { pay.setError(e as ApiError); }
   }
+  if (coError) return <div className="flow-card"><ErrorState error={coError} onRetry={reload} /></div>;
+  if (!co) return <div className="flow-card"><Loading /></div>;
+
+  // Cortesia integral: nenhum pagamento, nenhum redirecionamento (ONEMA-INT-001, seção 04).
+  if (co.courtesy) {
+    return (
+      <div className="flow-card">
+        <div className="eyebrow-blue">Você recebeu um benefício!</div>
+        <h1 className="display">ONEMA Voucher</h1>
+        <div className="price-box">
+          <div className="price-line"><span>{r.quote.offer.name}</span><strong>{money(co.basePriceCents)}</strong></div>
+          <div className="price-line"><span>Cortesia integral</span><strong>− {money(co.basePriceCents)}</strong></div>
+          <div className="price-line total"><span>Total a pagar</span><strong>{money(0)}</strong></div>
+        </div>
+        <p className="muted">Nenhum pagamento necessário. Ao confirmar, a Central ONEMA segue com a agenda normalmente.</p>
+        <Alert error={pay.error} />
+        <div className="flow-actions"><Button className="green lg" busy={pay.busy} onClick={go}>Confirmar atendimento</Button></div>
+      </div>
+    );
+  }
+  const label = (o: any) => o.modality === 'CREDIT'
+    ? (o.installments === 1 ? `Crédito à vista · ${money(o.totalCents)}` : `${o.installments}x de ${money(o.installmentValues[0])}${o.installmentValues[o.installments - 1] !== o.installmentValues[0] ? '*' : ''} · total ${money(o.totalCents)}`)
+    : `${o.label} · ${money(o.totalCents)}`;
+  const radio = (m: 'PIX' | 'BOLETO' | 'DEBIT', title: string, hint: string) => {
+    const o = options.find((x) => x.modality === m);
+    if (!o) return null;
+    return (
+      <label className={`${modality === m ? 'selected' : ''} ${o.available ? '' : 'disabled'}`}>
+        <input type="radio" name="modalidade" disabled={!o.available} checked={modality === m} onChange={() => { setModality(m); setInstallments(1); }} />
+        <span><strong>{title}</strong> · {money(o.totalCents)}{o.surchargeCents ? ` (acréscimo de ${money(o.surchargeCents)})` : ' · sem acréscimo'}<br />
+          <span className="small muted">{o.available ? hint : o.reason}</span></span>
+      </label>
+    );
+  };
   return (
     <div className="flow-card">
       <div className="eyebrow-blue">Confirmar e pagar</div>
       <h1 className="display">{money(total)}</h1>
       <p className="muted">{r.quote.offer.name} · orçamento {r.protocol} v{r.quoteVersion}. Você ainda pode voltar, editar ou desistir.</p>
+      <div className="price-box">
+        <div className="price-line"><span>Preço base</span><strong>{money(co.basePriceCents)}</strong></div>
+        {co.voucher ? <div className="price-line"><span>ONEMA Voucher · {co.voucher.label}</span><strong>− {money(co.voucher.discountCents)}</strong></div>
+          : co.discountCents > 0 && <div className="price-line"><span>Desconto ONEMA PRIME</span><strong>− {money(co.discountCents)}</strong></div>}
+        {chosen?.surchargeCents > 0 && <div className="price-line"><span>Acréscimo do cartão{chosen.installments > 1 ? ` (${chosen.installments}x)` : ''}</span><strong>+ {money(chosen.surchargeCents)}</strong></div>}
+        <div className="price-line total"><span>Total</span><strong>{money(total)}</strong></div>
+      </div>
+      <fieldset className="radio-list">
+        <legend className="small muted">Como você prefere pagar?{!asaasMode ? ' (homologação: simulado, sem cobrança real)' : ''}</legend>
+        {radio('PIX', 'Pix', 'QR Code ou copia e cola na página segura do Asaas.')}
+        {radio('BOLETO', 'Boleto', 'Linha digitável e vencimento na página segura do Asaas.')}
+        {(() => {
+          const c1 = options.find((x) => x.modality === 'CREDIT' && x.installments === 1);
+          const any = credit.length > 0;
+          return (
+            <label className={`${modality === 'CREDIT' ? 'selected' : ''} ${any ? '' : 'disabled'}`}>
+              <input type="radio" name="modalidade" disabled={!any} checked={modality === 'CREDIT'} onChange={() => { setModality('CREDIT'); setInstallments(credit[0]?.installments ?? 1); }} />
+              <span><strong>Cartão de crédito</strong>{any ? ` · em até ${credit[credit.length - 1].installments}x` : ''}<br />
+                <span className="small muted">{any ? 'Acréscimo da tarifa do cartão, informado antes de confirmar.' : c1?.reason ?? 'Indisponível no momento.'}</span>
+                {modality === 'CREDIT' && any && (
+                  <select className="mt" aria-label="Parcelas" value={installments} onChange={(e) => setInstallments(Number(e.target.value))}>
+                    {credit.map((o) => <option key={o.installments} value={o.installments}>{label(o)}</option>)}
+                  </select>
+                )}
+              </span>
+            </label>
+          );
+        })()}
+        {options.find((x) => x.modality === 'DEBIT')?.available && radio('DEBIT', 'Cartão de débito', 'À vista, na página segura do Asaas.')}
+      </fieldset>
+      {chosen && chosen.installments > 1 && chosen.installmentValues[chosen.installments - 1] !== chosen.installmentValues[0] && (
+        <p className="small muted">* Parcelas: {chosen.installmentValues.map((v: number) => money(v)).join(' + ')}.</p>
+      )}
+      <p className="small muted">{co.notice}</p>
+      {co.pilotBlocked && <div className="caution" role="alert"><strong>Pagamento online em fase piloto.</strong> Ainda não está liberado para a sua conta: nada será cobrado. Fale com a Central ONEMA para concluir a contratação.</div>}
       {asaasMode ? <AsaasNotice error={pay.error} cpf={cpf} setCpf={setCpf} /> : <fieldset className="radio-list">
-        <legend className="small muted">Meio de pagamento (homologação: simulado, sem cobrança real)</legend>
-        <label className={method === 'SANDBOX_APROVADO' ? 'selected' : ''}><input type="radio" checked={method === 'SANDBOX_APROVADO'} onChange={() => setMethod('SANDBOX_APROVADO')} /> Cartão de teste — pagamento aprovado</label>
-        <label className={method === 'SANDBOX_RECUSADO' ? 'selected' : ''}><input type="radio" checked={method === 'SANDBOX_RECUSADO'} onChange={() => setMethod('SANDBOX_RECUSADO')} /> Cartão de teste — pagamento recusado</label>
+        <legend className="small muted">Resultado do pagamento de teste</legend>
+        <label className={sandboxOutcome === 'SANDBOX_APROVADO' ? 'selected' : ''}><input type="radio" checked={sandboxOutcome === 'SANDBOX_APROVADO'} onChange={() => setSandboxOutcome('SANDBOX_APROVADO')} /> Pagamento de teste aprovado</label>
+        <label className={sandboxOutcome === 'SANDBOX_RECUSADO' ? 'selected' : ''}><input type="radio" checked={sandboxOutcome === 'SANDBOX_RECUSADO'} onChange={() => setSandboxOutcome('SANDBOX_RECUSADO')} /> Pagamento de teste recusado</label>
       </fieldset>}
-      {result && !result.paid && <div className="danger" role="alert">{result.message}</div>}
+      {result && !result.paid && !result.pending && <div className="danger" role="alert">{result.message}</div>}
       {changed ? (
         <div className="caution" role="alert">
-          <strong>O valor mudou desde o orçamento.</strong> {pay.error!.message} Novo total: <strong>{money(changed.finalPriceCents)}</strong>.
+          <strong>O valor mudou desde o orçamento.</strong> {pay.error!.message} Novo total: <strong>{money(changed.chargeTotalCents ?? changed.finalPriceCents)}</strong>.
           <div className="mt"><Button className="deep sm" onClick={refresh}>Atualizar orçamento e revisar</Button></div>
         </div>
       ) : <Alert error={pay.error} />}
       <div className="flow-actions">
-        <Button className="green lg" busy={pay.busy} onClick={go}>Confirmar e pagar {money(total)}</Button>
+        <Button className="green lg" busy={pay.busy} disabled={!chosen?.available || co.pilotBlocked} onClick={go}>Confirmar e pagar {money(total)}</Button>
       </div>
-      <p className="small muted">Ao confirmar, o desconto PRIME (se houver) é reservado e consumido somente após a confirmação do pagamento. Falha no pagamento não consome o benefício.</p>
+      <p className="small muted">Ao confirmar, o desconto (se houver) é reservado e consumido somente após a confirmação do pagamento. Falha no pagamento não consome o benefício.</p>
     </div>
   );
 }

@@ -38,6 +38,7 @@ import { Splash } from './ui/Splash';
 import { OfferCall } from './ui/OfferCall';
 import { InstitutionalPage } from './pages/public/InstitutionalPage';
 import { ReportSharesPage, WalletPage } from './pages/care/WalletPage';
+import { DocumentPage } from './pages/carteira/CourtesyDocument';
 import { ReportPage } from './pages/public/ReportPage';
 import { MyPayoutsPage } from './pages/care/MyPayoutsPage';
 import { SpecialistReviewsPage } from './pages/care/SpecialistPanel';
@@ -179,6 +180,7 @@ export default function App() {
       <Route path="/especialista/telenfermagem/:id" element={<RequireAuth roles={['ESPECIALISTA']}><SpecialistTeleEpisodePage /></RequireAuth>} />
       <Route path="/carteira" element={<RequireAuth roles={['PACIENTE']}><WalletPage /></RequireAuth>} />
       <Route path="/carteira/compartilhamentos" element={<RequireAuth roles={['PACIENTE']}><ReportSharesPage /></RequireAuth>} />
+      <Route path="/carteira/documentos/:id" element={<RequireAuth><DocumentPage /></RequireAuth>} />
       <Route path="*" element={<NotFound />} />
     </Routes>
     </>
