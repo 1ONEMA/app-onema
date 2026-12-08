@@ -621,6 +621,10 @@ export async function academyRoutes(app: FastifyInstance) {
     const { payerCpf } = parse(z.object({ payerCpf: cpfSchema.optional() }), req.body ?? {});
     return await idempotent(req, reply, 'academy-order', async () => {
       const open = await one<any>(`SELECT * FROM academy_payment_orders WHERE partner_id = ? AND status IN ('PENDENTE','PAGO')`, a.userId);
+      // Candidata com credenciamento pendente (08/12/2026): a Academy só é liberada após a validação documental pelo RT.
+      if (!open && !a.academyEligible) {
+        throw forbidden('A ONEMA Academy é liberada depois que a Central ONEMA/RT valida sua candidatura e seus documentos.', 'NOT_ELIGIBLE');
+      }
       let id = open?.id as string | undefined;
       if (open && (open.status === 'PAGO' || open.payment_url || config.paymentProvider !== 'ASAAS')) return { status: 200, body: { order: open } };
       if (!id) {

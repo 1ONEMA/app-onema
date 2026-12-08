@@ -7,6 +7,7 @@ import { useApi, useSubmit } from '../../lib/hooks';
 import { Alert, Badge, Button, ErrorState, Loading, PageHeader, Pending, Progress } from '../../ui/ui';
 import { IconAward, IconBook, IconLock } from '../../ui/icons';
 import { C05Card } from './C05Card';
+import { CandidateNotice } from '../../ui/CandidateNotice';
 
 /** ACA-001 Entrada + ACA-002 Minha Jornada + ACA-010 Pagamento da jornada */
 export function AcademyHome() {
@@ -34,6 +35,7 @@ export function AcademyHome() {
   return (
     <>
       <Header />
+      {!j.eligible && <CandidateNotice />}
       <div className="callout"><strong>Importante:</strong> {j.notice}</div>
 
       {!j.enrollment && (
@@ -51,8 +53,9 @@ export function AcademyHome() {
                 {j.payment ? <Badge tone={paid ? '' : j.payment.status === 'PENDENTE' ? 'orange' : 'red'}>{label(j.payment.status)}</Badge> : <Badge tone="dark">Não iniciado</Badge>}
                 <p className="small muted mb0">O pagamento libera o acesso comercial aos quatro cursos. Não equivale a aprovação, certificado ou aptidão.</p>
                 <Alert error={order.error || pay.error} />
-                {asaasMode && !paid && !j.payment?.paymentUrl && <AsaasNotice error={order.error} cpf={cpf} setCpf={setCpf} />}
-                {(!j.payment || ['RECUSADO', 'CANCELADO', 'ESTORNADO'].includes(j.payment.status) || (asaasMode && j.payment.status === 'PENDENTE' && !j.payment.paymentUrl)) && (
+                {!j.eligible && !j.payment && <p className="small muted mb0">O pagamento fica disponível depois que a Central ONEMA/RT valida sua candidatura.</p>}
+                {j.eligible && asaasMode && !paid && !j.payment?.paymentUrl && <AsaasNotice error={order.error} cpf={cpf} setCpf={setCpf} />}
+                {j.eligible && (!j.payment || ['RECUSADO', 'CANCELADO', 'ESTORNADO'].includes(j.payment.status) || (asaasMode && j.payment.status === 'PENDENTE' && !j.payment.paymentUrl)) && (
                   <Button className="mt" busy={order.busy} onClick={createOrder}>{asaasMode ? `Pagar ${money(j.fee.amountCents)}` : `Gerar pedido de ${money(j.fee.amountCents)}`}</Button>
                 )}
                 {asaasMode && j.payment?.status === 'PENDENTE' && j.payment.paymentUrl && <PendingPayment url={j.payment.paymentUrl} onPoll={reload} what="acesso à Jornada" />}

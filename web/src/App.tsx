@@ -67,7 +67,12 @@ function RoleHome() {
   if (loading) return <main className="page"><Loading /></main>;
   if (!me?.user) return <Navigate to="/entrar" replace />;
   if (has('PACIENTE')) return <Navigate to="/minha-onema" replace />;
-  if (has('ESPECIALISTA')) return <Navigate to="/especialista/painel" replace />;
+  // Candidata ONEMA ONE (08/12/2026): com candidatura a completar ou corrigir, retoma direto o cadastro.
+  if (has('ESPECIALISTA')) {
+    const st = me.user.specialist;
+    const resume = st && !st.active && !me.user.academyEligible && ['CADASTRO_INCOMPLETO', 'CORRECAO_SOLICITADA'].includes(st.state);
+    return <Navigate to={resume ? '/especialista/candidatura' : '/especialista/painel'} replace />;
+  }
   if (has('OPERADOR_CENTRAL', 'ADMIN_PRIME', 'FINANCEIRO', 'AVALIADOR_RT', 'AUDITOR')) return <Navigate to="/central" replace />;
   if (isAdmin) return <Navigate to="/admin" replace />;
   return <Navigate to="/conta" replace />;

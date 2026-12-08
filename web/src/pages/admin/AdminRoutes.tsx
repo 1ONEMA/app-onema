@@ -16,12 +16,14 @@ import { useApi } from '../../lib/hooks';
 import { AdminCarteiraPage } from '../carteira/CarteiraPages';
 import { AgendaPacotesPage } from './AgendaPacotes';
 import { dateTime } from '../../lib/format';
+import { ProfileReviewPage } from './ProfileReview';
 
 export const SECTIONS: { to: string; label: string; roles: Role[]; desc: string }[] = [
   { to: 'conteudo', label: 'Conteúdo Academy', roles: ['GESTOR_CONTEUDO', 'AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Versões de curso, aulas, atividades, avaliações e aprovação RT.' },
   { to: 'midia', label: 'Mídia', roles: ['GESTOR_CONTEUDO', 'AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Vídeos, legendas, transcrições e integridade (checksum).' },
   { to: 'certificados', label: 'Certificados', roles: ['GESTOR_CONTEUDO', 'AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Modelo oficial, emitidos e revogação.' },
   { to: 'parceiros', label: 'Validação de parceiros', roles: ['CREDENCIAMENTO', 'AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Novos cadastros e revalidações: prova viva, identidade, COREN, evidências e decisões.' },
+  { to: 'perfis', label: 'Revisão de perfis', roles: ['AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Contas com perfil de paciente e candidatura de especialista: conferência do RT antes de corrigir.' },
   { to: 'credenciamento', label: 'Credenciamento', roles: ['CREDENCIAMENTO', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Projeção de capacitação e decisão humana.' },
   { to: 'suporte', label: 'Suporte Academy', roles: ['SUPORTE_ACADEMY', 'ADMIN_ACADEMY'], desc: 'Estado técnico do parceiro e chamados.' },
   { to: 'relatorios', label: 'Relatórios Academy', roles: ['ADMIN_ACADEMY', 'AUDITOR', 'AVALIADOR_RT', 'GESTOR_CONTEUDO'], desc: 'Indicadores calculados a partir do banco e onde mais erram nas atividades.' },
@@ -61,6 +63,7 @@ export function AdminRoutes() {
         <Route path="certificados" element={<CertAdminPage />} />
         <Route path="credenciamento" element={<CredentialingPage />} />
         <Route path="parceiros" element={<PartnerValidationPage />} />
+        <Route path="perfis" element={<ProfileReviewPage />} />
         <Route path="suporte" element={<SupportPage />} />
         <Route path="relatorios" element={<ReportsPage />} />
         <Route path="financeiro" element={<FinancePage />} />
