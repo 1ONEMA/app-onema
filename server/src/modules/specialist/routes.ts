@@ -552,6 +552,64 @@ export async function specialistRoutes(app: FastifyInstance) {
       return { ok: true };
     });
   });
+
+  // ---- Revisão de contas afetadas (Ajustes de navegação e perfis, 08/12/2026) ----
+  // Contas com PACIENTE e candidatura/perfil de especialista: listagem somente leitura para o RT. Nenhuma conta é
+  // corrigida automaticamente; a retirada do perfil PACIENTE é ação explícita do RT, justificada e auditada.
+  const PROFILE_REVIEW_READ = ['AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'] as const;
+  const PROFILE_REVIEW_DECIDE = ['AVALIADOR_RT', 'ADMIN_ACADEMY'] as const;
+  const PATIENT_ACTIVITY_SQL = `(SELECT COUNT(*) FROM service_orders o WHERE o.patient_id = u.id) AS patient_orders,
+    (SELECT COUNT(*) FROM care_requests c WHERE c.requester_id = u.id) AS care_requests,
+    (SELECT COUNT(*) FROM subscriptions s2 WHERE s2.patient_id = u.id) AS subscriptions`;
+  const reviewRow = (r: any) => {
+    const activity = { orders: Number(r.patient_orders), careRequests: Number(r.care_requests), subscriptions: Number(r.subscriptions) };
+    return {
+      userId: r.id, name: r.name, email: r.email, createdAt: r.created_at, status: r.status,
+      roles: String(r.roles ?? '').split(',').filter(Boolean),
+      applicationStatus: r.application_status ?? null, applicationSubmittedAt: r.submitted_at ?? null,
+      patientActivity: activity, canRemovePatient: !activity.orders && !activity.careRequests && !activity.subscriptions,
+    };
+  };
+  const REVIEW_SQL = `SELECT u.id, u.name, u.email, u.created_at, u.status, sa.status AS application_status, sa.submitted_at,
+      (SELECT string_agg(r2.role, ',' ORDER BY r2.role) FROM user_roles r2 WHERE r2.user_id = u.id) AS roles, ${PATIENT_ACTIVITY_SQL}
+    FROM users u JOIN user_roles rp ON rp.user_id = u.id AND rp.role = 'PACIENTE'
+    LEFT JOIN specialist_applications sa ON sa.user_id = u.id
+    WHERE u.deleted_at IS NULL AND (sa.id IS NOT NULL OR EXISTS (SELECT 1 FROM user_roles re WHERE re.user_id = u.id AND re.role = 'ESPECIALISTA'))`;
+
+  app.get('/api/admin/specialist-profile-review', async (req) => {
+    const a = requireRoles(req, [...PROFILE_REVIEW_READ]);
+    const rows = await all<any>(`${REVIEW_SQL} ORDER BY u.created_at DESC LIMIT 500`);
+    await audit({ actorId: a.userId, action: 'SPECIALIST_PROFILE_REVIEW_VIEWED', subjectType: 'user', subjectId: null, correlationId: req.correlationId, meta: { count: rows.length } });
+    return {
+      accounts: rows.map(reviewRow),
+      rule: 'Contas com perfil de paciente e candidatura ou perfil de especialista. Nada é alterado automaticamente: o RT confere e, se confirmar, retira o perfil de paciente (a conta segue como especialista com credenciamento pendente). Contas com histórico de paciente (pedidos, solicitações ou assinatura) não podem ser alteradas por aqui.',
+    };
+  });
+
+  app.post('/api/admin/specialist-profile-review/:userId/remove-patient', async (req) => {
+    const a = requireRoles(req, [...PROFILE_REVIEW_DECIDE]);
+    const { userId } = parse(z.object({ userId: z.string().uuid() }), req.params);
+    const b = parse(z.object({
+      confirm: z.literal(true, { message: 'Confirme a retirada do perfil de paciente.' }),
+      note: z.string().trim().min(10, 'Registre a justificativa do RT (mínimo 10 caracteres).').max(1000),
+    }), req.body);
+    if (userId === a.userId) throw forbidden('Não é permitido alterar o próprio perfil.');
+    return await tx(async () => {
+      const row = await one<any>(`${REVIEW_SQL} AND u.id = ?`, userId);
+      if (!row) throw notFound('Conta não encontrada na revisão (sem perfil de paciente ou sem candidatura de especialista).');
+      const view = reviewRow(row);
+      if (!view.canRemovePatient) {
+        throw conflict('PATIENT_HISTORY', 'Esta conta tem histórico de paciente (pedidos, solicitações ou assinatura). Trate com a Central ONEMA: o perfil não pode ser retirado por aqui.', view.patientActivity);
+      }
+      const now = nowIso();
+      await run(`DELETE FROM user_roles WHERE user_id = ? AND role = 'PACIENTE'`, userId);
+      // Mantém a conta no contexto ONEMA ONE (candidata): ofertas e Academy seguem as regras de validação e credenciamento.
+      await run(`INSERT INTO user_roles (user_id, role, granted_by, granted_at) VALUES (?, 'ESPECIALISTA', ?, ?) ON CONFLICT DO NOTHING`, userId, a.userId, now);
+      await audit({ actorId: a.userId, action: 'PATIENT_ROLE_REMOVED_BY_RT', subjectType: 'user', subjectId: userId, correlationId: req.correlationId,
+        meta: { note: b.note, before: view.roles, applicationStatus: view.applicationStatus } });
+      return { ok: true };
+    });
+  });
 }
 
 /**

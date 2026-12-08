@@ -923,3 +923,27 @@ a.nav-tile:focus-visible { outline: 3px solid var(--green); outline-offset: 2px;
 .login-choice button b { display: block; font-size: 16px; }
 .login-choice button span { display: block; font-size: 13.5px; color: #526B80; }
 .login-choice button[aria-pressed="true"] { border: 2px solid var(--deep); background: #EEF4FF; }
+
+/* Ajustes de navegação e perfis (08/12/2026) — Painel Gestor: ao lado de Central RT no topo (desktop) e em faixa fixa no celular */
+.topnav a.nav-gestor .nav-shield { background: var(--green); }
+.staff-strip { display: flex; justify-content: flex-end; padding: 0 16px 8px; max-width: 1320px; margin: 0 auto; }
+.staff-strip .gestor-flag {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 14px 4px 6px; border-radius: 12px;
+  background: var(--deep); color: #fff; font-size: 14px; font-weight: 650; text-decoration: none;
+}
+.staff-strip .gestor-flag .nav-shield { width: 28px; height: 28px; background: var(--green); }
+.staff-strip .gestor-flag.active { box-shadow: inset 0 -3px 0 var(--green); }
+.staff-strip .gestor-flag:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+@media (min-width: 960px) { .staff-strip { display: none; } }
+.candidate-notice strong { color: var(--deep); }
+.flow-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 10px 0 0; counter-reset: step; }
+.flow-steps li { counter-increment: step; font-size: 13px; padding: 4px 10px; border-radius: 999px; background: #EEF2F7; color: #3B4E6B; }
+.flow-steps li::before { content: counter(step) '. '; font-weight: 700; }
+.flow-steps li.done { background: #E3F6F1; color: #0B5A4C; }
+.flow-steps li.current { background: var(--deep); color: #fff; font-weight: 650; }
+
+/* Rodapé (item 03): ícone e rótulo centralizados, mesma área de toque em todos os itens e perfis */
+.bottomnav a { align-items: center; justify-content: center; min-width: 0; }
+.bottomnav .bn-icon { display: grid; place-items: center; flex: 0 0 auto; margin-inline: auto; }
+.bottomnav .bn-img { object-fit: cover; object-position: center; }
+.bottomnav a > span:last-child { display: block; width: 100%; text-align: center; }

@@ -7,6 +7,8 @@ import { Alert, Badge, Button, ErrorState, Field, Loading, fieldError } from '..
 import { IconCheck } from '../../ui/icons';
 import { LegalLink } from '../../ui/LegalDialog';
 import { PartnerTermAcceptance } from '../care/PartnerTerm';
+import { useAuth } from '../../lib/auth';
+import { PENDING_IDENT, STEPS, stepIndex, useSpecialistPending } from '../../ui/CandidateNotice';
 
 const STATUS: Record<string, { label: string; tone: string; text: string }> = {
   RASCUNHO: { label: 'Rascunho', tone: 'dark', text: 'Complete seus dados, envie os documentos e clique em "Enviar para análise".' },
@@ -37,6 +39,8 @@ export function ApplicationPage() {
   const [upErr, setUpErr] = useState<ApiError | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
   const reopen = useSubmit<any>();
+  const { refresh } = useAuth();
+  const pending = useSpecialistPending();
   const [termOk, setTermOk] = useState(false);
   const [f, setF] = useState({ fullName: '', cpf: '', corenNumber: '', corenUf: 'SP', professionalCategory: 'ENFERMEIRO', states: ['SP'] as string[],
     address: { cep: '', street: '', number: '', noNumber: false, complement: '', district: '', city: 'São Paulo', uf: 'SP' }, phone: '', regions: '', needs: [] as string[], availability: '', consent: false, dataTerm: false });
@@ -54,7 +58,7 @@ export function ApplicationPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const r = await save.run('PUT', '/api/specialist/application', { ...f, cpf: f.cpf || undefined });
-    if (r) { setData({ ...data, application: r.application }); setF((x) => ({ ...x, cpf: '' })); }
+    if (r) { setData({ ...data, application: r.application }); setF((x) => ({ ...x, cpf: '' })); refresh(); }
   }
   async function upload(kind: string, file: File | undefined) {
     if (!file) return;
@@ -68,7 +72,7 @@ export function ApplicationPage() {
   }
   async function finish() {
     const r = await send.run('POST', '/api/specialist/application/submit', {});
-    if (r) setData({ ...data, application: r.application });
+    if (r) { setData({ ...data, application: r.application }); refresh(); }
   }
 
   return (
@@ -76,6 +80,15 @@ export function ApplicationPage() {
       <div className="eyebrow-teal">Rede ONEMA ONE</div>
       <h1 className="display-light">Candidatura de especialista</h1>
       <p className="lead">Cadastro com CPF, sem exigência de CNPJ. A Central ONEMA confere identidade, COREN e documentos antes de liberar a ONEMA Academy.</p>
+      {pending && (
+        <div className="callout candidate-notice" aria-label="Identificação do perfil">
+          <strong>{PENDING_IDENT}</strong> <span className="small muted">· Etapa: {pending.label}</span>
+          <ol className="flow-steps" aria-label="Etapas do credenciamento ONEMA ONE">
+            {STEPS.map((t, i) => { const cur = stepIndex(pending.state); return <li key={t} className={i < cur ? 'done' : i === cur ? 'current' : undefined} aria-current={i === cur ? 'step' : undefined}>{t}</li>; })}
+          </ol>
+          <p className="small mb0 mt">Ofertas de atendimento só são liberadas após a validação do RT, a Jornada de Integração na ONEMA Academy e o credenciamento final.</p>
+        </div>
+      )}
       {st && <div className={st.tone === 'red' ? 'danger' : st.tone === '' ? 'success' : 'caution'} role="status"><Badge tone={st.tone}>{st.label}</Badge> {st.text}
         <p className="mb0 mt small">Situação para atendimentos: <strong>{a.partnerStateLabel}</strong>{a.nextRevalidationAt ? ` · próxima revalidação: ${new Date(a.nextRevalidationAt).toLocaleDateString('pt-BR')}` : ''}</p>
         {a.decisionNote && ['PENDENCIA', 'RECUSADA', 'SUSPENSA'].includes(a.status) && <p className="mb0 mt"><strong>Mensagem da Central:</strong> {a.decisionNote}</p>}

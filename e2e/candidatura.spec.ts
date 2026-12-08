@@ -23,6 +23,10 @@ test('candidatura de especialista', async ({ page }, info) => {
   await page.getByRole('button', { name: 'Criar cadastro' }).click();
   await expect(page).toHaveURL(/\/especialista\/candidatura/);
   await expect(page.getByRole('heading', { name: 'Candidatura de especialista' })).toBeVisible();
+  // Ajustes de navegação e perfis (08/12/2026): conta exclusiva de especialista candidata, rodapé ONEMA ONE.
+  await expect(page.getByText('Especialista — credenciamento pendente').first()).toBeVisible();
+  expect((await (await page.request.get('/api/auth/me')).json()).user.roles).toEqual(['ESPECIALISTA']);
+  if (p === 'mobile') await expect(page.getByRole('navigation', { name: 'Navegação principal (celular)' }).getByRole('link')).toHaveText(['Início', 'Especialista', 'Agenda', 'Meu Painel']);
 
   await page.getByLabel('Nome completo').fill('Ana Enfermeira Fictícia');
   await page.getByLabel('CPF').fill(fakeCpf());
