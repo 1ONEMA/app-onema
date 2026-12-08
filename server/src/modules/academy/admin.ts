@@ -9,7 +9,7 @@ import { parse, requireRoles, type AuthCtx } from '../../lib/context.ts';
 import { AppError, badRequest, conflict, forbidden, notFound, unprocessable } from '../../lib/errors.ts';
 import { hashObj, nowIso, sha256, uid } from '../../lib/util.ts';
 import { chunkKey, deleteObjects, MEDIA_CHUNK_BYTES, putObject } from '../../lib/storage.ts';
-import { computeJourney, refreshJourneyCompletion } from './core.ts';
+import { computeJourney, refreshJourneyCompletion, retireDemoEnrollments } from './core.ts';
 import { canSeeOnemaId, formatOnemaId } from '../specialist/onema-id.ts';
 import { signedMediaUrl, verifyMedia } from './routes.ts';
 
@@ -352,7 +352,9 @@ export async function academyAdminRoutes(app: FastifyInstance) {
         id, now, cv.course_id, id);
       if (moved.changes) await audit({ actorId: a.userId, action: 'ENROLLMENTS_REBOUND_NOT_STARTED', subjectType: 'course_version', subjectId: id, correlationId: req.correlationId, meta: { count: moved.changes } });
       await audit({ actorId: a.userId, action: 'COURSE_VERSION_PUBLISHED', subjectType: 'course_version', subjectId: id, correlationId: req.correlationId, meta: { course: cv.code, version: cv.version } });
-      return { ok: true };
+      // Matrículas presas à versão de demonstração passam a usar a versão oficial (nova matrícula).
+      const retired = await retireDemoEnrollments(a.userId, req.correlationId);
+      return { ok: true, retiredDemoEnrollments: retired };
     });
   });
 

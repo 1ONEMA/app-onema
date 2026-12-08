@@ -4,7 +4,7 @@
  * O cliente nunca promove estados críticos: tudo é calculado/confirmado aqui.
  */
 import { config } from '../../config.ts';
-import { all, one, run } from '../../db/db.ts';
+import { all, one, run, tx } from '../../db/db.ts';
 import { audit } from '../../lib/audit.ts';
 import { conflict, forbidden, notFound, unprocessable } from '../../lib/errors.ts';
 import { nowIso } from '../../lib/util.ts';
@@ -260,4 +260,37 @@ export async function ensureCanEnroll(partnerId: string, eligible: boolean) {
       throw forbidden('A matrícula exige a confirmação do pagamento da taxa de acesso.', 'PAYMENT_REQUIRED');
     }
   }
+}
+
+// ---------------- Conteúdo de demonstração x conteúdo oficial ----------------
+export const DEMO_TAG = '[DEMONSTRAÇÃO FICTÍCIA';
+export const isDemoText = (t?: string | null) => !!t && t.trimStart().startsWith(DEMO_TAG);
+/** O texto provisório de demonstração não aparece ao aluno quando a versão já tem o conteúdo oficial (vídeos). */
+export const learnerText = (t: string | null | undefined, official: boolean) => (official && isDemoText(t) ? null : (t ?? null));
+
+/**
+ * Matrículas presas à versão de demonstração (sem vídeos, texto fictício) quando o curso já tem versão oficial com vídeos:
+ * a matrícula é encerrada (CANCELADA, histórico preservado), o certificado emitido sobre conteúdo fictício é revogado e
+ * o aluno inicia nova matrícula já na versão oficial. A decisão de credenciamento (humana) não é alterada. Idempotente.
+ */
+export async function retireDemoEnrollments(actorId: string | null, correlationId?: string) {
+  const rows = await all<any>(`SELECT DISTINCT e.id, e.partner_id FROM academy_enrollments e
+      JOIN academy_enrollment_courses ec ON ec.enrollment_id = e.id
+      JOIN academy_course_versions old ON old.id = ec.course_version_id
+      JOIN academy_courses c ON c.id = ec.course_id
+      WHERE e.state <> 'CANCELADA' AND c.current_version_id IS NOT NULL AND c.current_version_id <> old.id AND old.objectives LIKE ?
+        AND NOT EXISTS (SELECT 1 FROM academy_lessons l WHERE l.course_version_id = old.id AND l.video_asset_id IS NOT NULL)
+        AND EXISTS (SELECT 1 FROM academy_lessons l WHERE l.course_version_id = c.current_version_id AND l.video_asset_id IS NOT NULL)`, `${DEMO_TAG}%`);
+  for (const r of rows) {
+    await tx(async () => {
+      const now = nowIso();
+      await run(`UPDATE academy_enrollments SET state = 'CANCELADA' WHERE id = ? AND state <> 'CANCELADA'`, r.id);
+      await run(`UPDATE academy_certificates SET revoked_at = ?, revoked_by = ?, revoke_reason = ? WHERE enrollment_id = ? AND revoked_at IS NULL`,
+        now, actorId, 'Emitido sobre conteúdo de demonstração (versão sem as aulas oficiais em vídeo).', r.id);
+      await run(`UPDATE partner_training_status SET journey_state = 'NAO_INICIADA', updated_at = ? WHERE partner_id = ?`, now, r.partner_id);
+      await audit({ actorId, action: 'ENROLLMENT_RETIRED_DEMO_CONTENT', subjectType: 'enrollment', subjectId: r.id, correlationId,
+        meta: { reason: 'Matrícula vinculada à versão de demonstração; nova matrícula usa a versão oficial com vídeos.' } });
+    });
+  }
+  return rows.length;
 }

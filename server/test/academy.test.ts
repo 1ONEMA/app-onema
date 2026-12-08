@@ -467,6 +467,39 @@ describe('Administração de conteúdo, mídia e auditoria', () => {
     if (enr) expect((await one<any>('SELECT course_version_id FROM academy_enrollment_courses WHERE enrollment_id = ? AND course_id = (SELECT id FROM academy_courses WHERE code = ?)', enr.enrollment_id, 'C02')).course_version_id).toBe(draft.id);
   });
 
+  it('matrícula presa à versão de demonstração passa para a versão oficial com vídeos; texto fictício não aparece ao aluno', async () => {
+    const c = await partner(); const old = await payAndEnroll(c);
+    await completeLessons(c, 'C01'); // começou o C01 na versão de demonstração (sem vídeos)
+    const gestor = await loginAs(app, 'gestor');
+    const draft = (await gestor.post('/api/admin/academy/course-versions', { courseCode: 'C01' })).body;
+    const bytes = Buffer.from('video-ficticio-c01-a01');
+    const sha = (await import('node:crypto')).createHash('sha256').update(bytes).digest('hex');
+    const up = (await gestor.post('/api/admin/academy/media/uploads', { kind: 'VIDEO', title: 'C01-A01', filename: 'AULA 01.mp4', mime: 'video/mp4', size: bytes.length, checksum: sha })).body;
+    expect((await app.inject({ method: 'PUT', url: `/api/admin/academy/media/uploads/${up.id}/chunks/0`, payload: bytes, headers: { cookie: gestor.cookie, 'x-csrf-token': gestor.csrf, 'content-type': 'application/octet-stream' } })).statusCode).toBe(200);
+    await gestor.post(`/api/admin/academy/media/uploads/${up.id}/complete`, {});
+    const l = (await gestor.get(`/api/admin/academy/course-versions/${draft.id}`)).body.lessons[0];
+    expect((await gestor.put(`/api/admin/academy/lessons/${l.id}`, { title: l.title, body: l.body, videoAssetId: up.id, captionAssetId: null, transcriptAssetId: null, completionMinPercent: l.completion_min_percent ?? 90 })).status).toBe(200);
+    expect((await gestor.post(`/api/admin/academy/course-versions/${draft.id}/submit`)).status).toBe(200);
+    expect((await (await loginAs(app, 'rt')).post(`/api/admin/academy/course-versions/${draft.id}/approve`)).status).toBe(200);
+    const pub = await (await loginAs(app, 'adminAcademy')).post(`/api/admin/academy/course-versions/${draft.id}/publish`);
+    expect(pub.status).toBe(200);
+    expect(pub.body.retiredDemoEnrollments).toBe(1);
+    expect((await one<any>('SELECT state FROM academy_enrollments WHERE id = ?', old.id)).state).toBe('CANCELADA');
+    expect(await one(`SELECT 1 AS ok FROM audit_events WHERE action = 'ENROLLMENT_RETIRED_DEMO_CONTENT' AND subject_id = ?`, old.id)).toBeTruthy();
+    // nova matrícula já na versão oficial; aula com vídeo sem o texto fictício
+    const again = await c.post('/api/academy/enrollments', {}, true);
+    expect(again.status).toBe(201);
+    const course = await c.get('/api/academy/courses/C01');
+    expect(course.body.course.version).toBe(draft.version);
+    expect(course.body.objectives).toBeNull();
+    const lesson = await c.get(`/api/academy/lessons/${l.code}`);
+    expect(lesson.body.lesson.video).toBeTruthy();
+    expect(lesson.body.lesson.body).toBeNull();
+    // idempotente
+    const { retireDemoEnrollments } = await import('../src/modules/academy/core.ts');
+    expect(await retireDemoEnrollments(null)).toBe(0);
+  });
+
   it('trilha de auditoria é append-only (ACA-T028)', async () => {
     const c = await partner(); await payAndEnroll(c);
     await expect(run('DELETE FROM audit_events')).rejects.toThrow(/append-only/);

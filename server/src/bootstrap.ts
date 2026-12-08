@@ -9,6 +9,7 @@ import { seedAcademyDemoRest, seedDemo, seedOfficial } from './db/seed.ts';
 import { PRICING_V2_SOURCE, seedPricingV1, seedPricingV2 } from './modules/care/catalog.ts';
 import { POP_LIBRARY_VERSION, loadPops } from './modules/pops/routes.ts';
 import { legalTextsMissing, loadLegalTexts } from './modules/legal.ts';
+import { retireDemoEnrollments } from './modules/academy/core.ts';
 import { loadOfficialActivities, loadOfficialAssessments, loadOfficialCertificateTemplate } from './modules/academy/official-bank.ts';
 import { CAFE_LAST_BATCH_DATE, importCafeBatches, seedCafeLibrary } from './modules/cafe/routes.ts';
 import { MIGRATIONS } from './db/migrations.ts';
@@ -52,6 +53,13 @@ const SCHEMA_HEAD = MIGRATIONS[MIGRATIONS.length - 1].name;
 const markSchemaHead = () => run(`INSERT INTO system_settings (key, value, created_at) VALUES ('schema_head', ?, ?)
   ON CONFLICT (key) DO UPDATE SET value = excluded.value`, SCHEMA_HEAD, nowIso());
 
+/** Alguma versão ativa (publicada, rascunho, revisão ou aprovada) dos cursos ainda sem o conteúdo oficial (ex.: nova versão com vídeos). */
+async function versionMissing(table: 'academy_assessments' | 'academy_activities', tag: string, codes: string[]) {
+  return !!(await one(`SELECT 1 AS ok FROM academy_course_versions v JOIN academy_courses c ON c.id = v.course_id
+    WHERE v.state IN ('PUBLISHED','DRAFT','IN_REVIEW','APPROVED') AND c.code IN (${codes.map(() => '?').join(',')})
+      AND NOT EXISTS (SELECT 1 FROM ${table} x WHERE x.course_version_id = v.id AND x.source_note LIKE ?) LIMIT 1`, ...codes, tag));
+}
+
 async function runInit(opts: ReadyOptions): Promise<string[]> {
   const t0 = Date.now();
   const log = (name: string) => console.log(`[bootstrap] ${name} em ${Date.now() - t0} ms`);
@@ -94,13 +102,15 @@ async function runInit(opts: ReadyOptions): Promise<string[]> {
       log(`POPs: ${r.inserted} documentos carregados${r.skipped ? ` (${r.skipped})` : ''}`);
     }
     // Avaliações finais oficiais (42 questões aprovadas pelo RT) no lugar das questões de demonstração.
-    if (process.env.ACADEMY_OFFICIAL_BANK_DISABLED !== '1' && !(await one(`SELECT 1 AS ok FROM academy_assessments WHERE source_note LIKE 'BANCO_OFICIAL_RT_42Q_v1%' LIMIT 1`))) {
+    if (process.env.ACADEMY_OFFICIAL_BANK_DISABLED !== '1' && (await versionMissing('academy_assessments', 'BANCO_OFICIAL_RT_42Q_v1%', ['C01', 'C02', 'C03', 'C04']))) {
       log(`Academy: banco oficial de avaliações carregado (${await loadOfficialAssessments()} versões)`);
     }
     // Atividades integradoras oficiais (C01, C02, C04) no lugar do roteiro de demonstração.
-    if (process.env.ACADEMY_OFFICIAL_ACTIVITIES_DISABLED !== '1' && !(await one(`SELECT 1 AS ok FROM academy_activities WHERE source_note LIKE 'ATIVIDADES_OFICIAIS_RT_v1.2%' LIMIT 1`))) {
+    if (process.env.ACADEMY_OFFICIAL_ACTIVITIES_DISABLED !== '1' && (await versionMissing('academy_activities', 'ATIVIDADES_OFICIAIS_RT_v1.2%', ['C01', 'C02', 'C04']))) {
       log(`Academy: atividades integradoras oficiais carregadas (${await loadOfficialActivities()} versões)`);
     }
+    // Matrículas presas à versão de demonstração (sem vídeos) passam para a versão oficial publicada.
+    { const n = await retireDemoEnrollments(null); if (n) log(`Academy: ${n} matrícula(s) da versão de demonstração encerradas; nova matrícula usa a versão oficial`); }
     if (!(await one(`SELECT 1 AS ok FROM academy_certificate_templates WHERE heading = 'CERTIFICADO DE CONCLUSÃO' LIMIT 1`))) log(`Certificado: modelo oficial ${await loadOfficialCertificateTemplate() ? 'aprovado' : 'já existente'}`);
     // Documentos institucionais (nov/2026).
     // Documentos institucionais: qualquer nova versão publicada no código (ex.: Termo do Especialista v1.2) entra uma vez;
