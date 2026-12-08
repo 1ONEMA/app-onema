@@ -171,7 +171,7 @@ main.page { max-width: 1320px; margin: 0 auto; padding: 18px 16px 110px; }
 .field label > span { display: block; font-weight: 700; font-size: 14px; color: var(--deep); margin-bottom: 6px; }
 .field small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 4px; }
 .field .err { color: var(--red-ink); font-weight: 650; }
-input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], input[type=datetime-local], select, textarea {
+input:not([type]), input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], input[type=datetime-local], select, textarea {
   width: 100%; min-height: 44px; font: inherit; color: var(--ink); background: #fff;
   border: 1px solid #B9C7D8; border-radius: 12px; padding: 10px 12px;
 }
