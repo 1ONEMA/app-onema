@@ -71,7 +71,7 @@ export async function authRoutes(app: FastifyInstance) {
   app.get('/api/auth/me', async (req) => await meResponse(req));
 
   app.post('/api/auth/register', { config: { public: true } }, async (req, reply) => {
-    if (!await rateLimit(`register:${req.ip}`, 10, 3600_000)) throw new AppError(429, 'RATE_LIMIT', 'Muitas tentativas. Aguarde e tente novamente.');
+    if (!await rateLimit(`register:${req.ip}`, config.registerRateLimit, 3600_000)) throw new AppError(429, 'RATE_LIMIT', 'Muitas tentativas. Aguarde e tente novamente.');
     const body = parse(z.object({
       name: z.string().trim().min(3, 'Informe seu nome completo.').max(120),
       email: emailSchema,

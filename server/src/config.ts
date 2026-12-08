@@ -85,6 +85,8 @@ export const config = {
   /** Contato do remetente exigido pelos serviços de push: mailto:... ou https://... */
   webPushSubject: (process.env.WEB_PUSH_SUBJECT ?? '').trim(),
   loginRateLimit: process.env.APP_ENV === 'production' ? 8 : Number(process.env.LOGIN_RATE_LIMIT ?? 8),
+  // Cadastros por IP por hora: fixo em produção; ajustável só fora dela (ex.: suíte e2e cria muitas contas).
+  registerRateLimit: process.env.APP_ENV === 'production' ? 10 : Number(process.env.REGISTER_RATE_LIMIT ?? 10),
 };
 
 export function assertProductionConfig() {
