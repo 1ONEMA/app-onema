@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /central
+Disallow: /conta
+Disallow: /carteira
+Disallow: /relatorio/
+Disallow: /apoio/
+Disallow: /solicitacoes/
+Disallow: /especialista/
+Disallow: /academy
+
+Sitemap: https://onemasaude.com.br/sitemap.xml
