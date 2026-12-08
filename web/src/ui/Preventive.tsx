@@ -39,7 +39,7 @@ export function TipCard({ hideWhenEmpty = false }: { hideWhenEmpty?: boolean }) 
           {loading ? 'Carregando…' : error ? 'Não foi possível carregar a dica agora. Tente novamente em instantes.' : 'A dica deste período está sendo preparada.'}
         </div>
       )}
-      <p className="small muted">Conteúdo gratuito para todos. Não substitui a orientação de um profissional de saúde.</p>
+      <p className="small muted">Conteúdo gratuito para todos.</p>
     </section>
   );
 }
