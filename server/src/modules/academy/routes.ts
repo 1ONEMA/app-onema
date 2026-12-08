@@ -15,6 +15,7 @@ import {
   activeEnrollment, assertPartner, assessmentReadiness, attemptsOf, certificateState, computeJourney,
   courseContext, ensureCanEnroll, latestApproved, lessonProgress, lessonsOf, paymentState,
   refreshJourneyCompletion, requireEnrollment,
+  learnerText,
 } from './core.ts';
 
 const partner = (req: any) => {
@@ -148,8 +149,10 @@ export async function academyRoutes(app: FastifyInstance) {
   app.get('/api/academy/catalog', async (req) => {
     partner(req);
     return {
-      courses: await all<any>(`SELECT c.code, c.status, cv.version, cv.title, cv.objectives FROM academy_courses c
-                         LEFT JOIN academy_course_versions cv ON cv.id = c.current_version_id ORDER BY c.sort_order`),
+      courses: (await all<any>(`SELECT c.code, c.status, cv.version, cv.title, cv.objectives,
+                         EXISTS (SELECT 1 FROM academy_lessons l WHERE l.course_version_id = cv.id AND l.video_asset_id IS NOT NULL) AS official
+                         FROM academy_courses c LEFT JOIN academy_course_versions cv ON cv.id = c.current_version_id ORDER BY c.sort_order`))
+        .map(({ official, ...c }: any) => ({ ...c, objectives: learnerText(c.objectives, !!official) })),
     };
   });
 
@@ -183,7 +186,7 @@ export async function academyRoutes(app: FastifyInstance) {
       const attempts = readiness.assessment ? await attemptsOf(enrollment.id, readiness.assessment.id) : [];
       return {
         course: summary,
-        objectives: bound.objectives,
+        objectives: learnerText(bound.objectives, lessons.some((l) => l.video_asset_id)),
         lessons: lessons.map((l) => ({
           code: l.code, order: l.sort_order, title: l.title, required: !!l.required,
           contentAvailable: !!(l.body || l.video_asset_id),
@@ -222,7 +225,7 @@ export async function academyRoutes(app: FastifyInstance) {
       const idx = all_.findIndex((l) => l.id === lesson.id);
       return {
         lesson: {
-          code: lesson.code, title: lesson.title, body: lesson.body, courseCode: code.slice(0, 3),
+          code: lesson.code, title: lesson.title, body: learnerText(lesson.body, !!lesson.video_asset_id), courseCode: code.slice(0, 3),
           completionMinPercent: lesson.completion_min_percent,
           video: await media(lesson.video_asset_id), caption: await media(lesson.caption_asset_id), transcript: await media(lesson.transcript_asset_id),
           prev: idx > 0 ? all_[idx - 1].code : null, next: idx < all_.length - 1 ? all_[idx + 1].code : null,
