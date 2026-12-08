@@ -30,6 +30,17 @@ const minimal = (b: any) => JSON.stringify({
   transfer: b?.transfer ? { id: b.transfer.id, status: b.transfer.status, value: b.transfer.value, transferFee: b.transfer.transferFee, failReason: b.transfer.failReason, externalReference: b.transfer.externalReference } : undefined,
 });
 const cents = (v: unknown) => Math.round(Number(v) * 100);
+/** A cobrança do evento pertence ao pedido? (cartão parcelado: cada parcela tem id próprio, ligado por `installment`). */
+const matchesOrder = (o: any, p: any) => !!o && (o.provider_ref === String(p.id) || (!!o.provider_installment_ref && String(p.installment ?? '') === o.provider_installment_ref));
+/** Valor esperado no evento: total do pedido, ou o valor de uma parcela (arredondamento do Asaas: piso ou teto). */
+const valueMatches = (o: any, p: any) => {
+  const v = cents(p.value);
+  if (o.provider_installment_ref && (o.installments ?? 1) > 1) {
+    const base = Math.floor(o.final_price_cents / o.installments);
+    return v === base || v === base + 1 || v === o.final_price_cents;
+  }
+  return v === o.final_price_cents;
+};
 /** Situação da cobrança no Asaas (PENDING, OVERDUE, RECEIVED...). */
 const paymentStatus = (p: any) => String(p?.status ?? '');
 
@@ -46,8 +57,8 @@ export async function handleAsaasEvent(body: any, correlationId: string | null):
       outcome = `REPASSE_${(await applyTransferStatus(body.transfer, correlationId)) ?? 'NAO_ENCONTRADO'}`;
     } else if (p && CHARGEBACK.has(event)) {
       const ref = String(p.externalReference ?? '');
-      const o = ref.startsWith('care:') ? await one<any>('SELECT id, provider_ref FROM service_orders WHERE id = ?', ref.slice(5)) : null;
-      outcome = o && o.provider_ref === String(p.id) ? await openChargeback(o.id, event, correlationId) : 'CHARGEBACK_SEM_PEDIDO';
+      const o = ref.startsWith('care:') ? await one<any>('SELECT id, provider_ref, provider_installment_ref FROM service_orders WHERE id = ?', ref.slice(5)) : null;
+      outcome = matchesOrder(o, p) ? await openChargeback(o.id, event, correlationId) : 'CHARGEBACK_SEM_PEDIDO';
       if (!o) await audit({ actorId: null, action: 'CHARGEBACK_UNMATCHED', subjectType: 'webhook', correlationId, meta: { event, payment: String(p.id) } });
     } else if (p && (PAID.has(event) || FAILED.has(event) || REFUNDED.has(event))) {
       const ref = String(p.externalReference ?? '');
@@ -68,7 +79,7 @@ export async function handleAsaasEvent(body: any, correlationId: string | null):
 
 export async function careEvent(orderId: string, p: any, kind: string, correlationId: string | null, event = '') {
   const o = await one<any>('SELECT * FROM service_orders WHERE id = ?', orderId);
-  if (!o || o.provider_ref !== String(p.id)) return 'PEDIDO_NAO_ENCONTRADO';
+  if (!matchesOrder(o, p)) return 'PEDIDO_NAO_ENCONTRADO';
   if (kind === 'REFUNDED') {
     // Devolução pedida pela ONEMA: confirma o "dinheiro devolvido". Feita direto no painel do Asaas: registra e alerta.
     if (await one(`SELECT 1 AS ok FROM care_refunds WHERE order_id = ? AND status = 'DEVOLUCAO_SOLICITADA'`, orderId)) return await confirmRefund(orderId, null, `asaas_${p.id}_REFUNDED`, correlationId);
@@ -78,7 +89,7 @@ export async function careEvent(orderId: string, p: any, kind: string, correlati
       return 'ESTORNO_PARCIAL_EXTERNO';
     }
   }
-  if (kind === 'CONFIRMED' && p.netValue != null && p.value != null) {
+  if (kind === 'CONFIRMED' && p.netValue != null && p.value != null && !o.provider_installment_ref) {
     await run('UPDATE service_orders SET provider_fee_cents = ?, provider_net_cents = ? WHERE id = ?', cents(p.value) - cents(p.netValue), cents(p.netValue), o.id);
   }
   if (kind === 'DECLINED' && paymentStatus(p) === 'OVERDUE') return 'PEDIDO_VENCIDO_AGUARDANDO';
@@ -87,7 +98,7 @@ export async function careEvent(orderId: string, p: any, kind: string, correlati
     await audit({ actorId: null, action: 'PAYMENT_AFTER_CANCEL', subjectType: 'service_order', subjectId: o.id, correlationId, meta: { asaasPayment: String(p.id) } });
     return 'PAGO_APOS_CANCELAMENTO';
   }
-  if (kind === 'CONFIRMED' && cents(p.value) !== o.final_price_cents) {
+  if (kind === 'CONFIRMED' && !valueMatches(o, p)) {
     await audit({ actorId: null, action: 'PAYMENT_VALUE_MISMATCH', subjectType: 'service_order', subjectId: o.id, correlationId, meta: { paid: cents(p.value), expected: o.final_price_cents } });
     return 'VALOR_DIVERGENTE';
   }

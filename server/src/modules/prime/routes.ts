@@ -598,8 +598,8 @@ export async function primeRoutes(app: FastifyInstance) {
     const timeline = [
       ...(await all<any>('SELECT created_at AS at, kind, protocol, text FROM prime_receipts WHERE patient_id = ?', a.userId)).map((r) => ({ at: r.at, type: r.kind, title: labelKind(r.kind), detail: r.text })),
       ...(await careTimeline(a.userId)).filter((t) => t.kind !== 'PAGAMENTO').map((t) => ({ at: t.at, type: t.kind, title: t.title, detail: t.detail })),
-      ...(await all<any>('SELECT created_at AS at, item_name, status, final_price_cents FROM service_orders WHERE patient_id = ?', a.userId))
-        .map((o) => ({ at: o.at, type: 'PEDIDO', title: `Pedido: ${o.item_name}`, detail: `${brl(o.final_price_cents)} · ${o.status === 'PAID' ? 'pago' : o.status === 'FAILED' ? 'pagamento não confirmado' : o.status.toLowerCase()}` })),
+      ...(await all<any>('SELECT created_at AS at, item_name, status, final_price_cents, provider FROM service_orders WHERE patient_id = ?', a.userId))
+        .map((o) => ({ at: o.at, type: 'PEDIDO', title: `Pedido: ${o.item_name}`, detail: `${brl(o.final_price_cents)} · ${o.provider === 'CORTESIA' && o.status === 'PAID' ? 'cortesia' : o.status === 'PAID' ? 'pago' : o.status === 'FAILED' ? 'pagamento não confirmado' : o.status.toLowerCase()}` })),
     ].sort((x, y) => (x.at < y.at ? 1 : -1)).slice(0, 80);
     return {
       prime: sub ? { status: sub.status, benefitActive: (await benefitState(sub)).active } : null,

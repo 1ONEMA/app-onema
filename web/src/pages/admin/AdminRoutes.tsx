@@ -18,6 +18,7 @@ import { AdminCarteiraPage } from '../carteira/CarteiraPages';
 import { AgendaPacotesPage } from './AgendaPacotes';
 import { dateTime } from '../../lib/format';
 import { ProfileReviewPage } from './ProfileReview';
+import { BeneficiosPage } from './Beneficios';
 
 export const SECTIONS: { to: string; label: string; roles: Role[]; desc: string }[] = [
   { to: 'conteudo', label: 'Conteúdo Academy', roles: ['GESTOR_CONTEUDO', 'AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Versões de curso, aulas, atividades, avaliações e aprovação RT.' },
@@ -36,6 +37,7 @@ export const SECTIONS: { to: string; label: string; roles: Role[]; desc: string 
   { to: 'pops', label: 'POPs', roles: ['AVALIADOR_RT'], desc: 'Biblioteca de POPs: conferir, liberar e suspender versões.' },
   { to: 'repasses', label: 'Repasses e reembolsos', roles: ['FINANCEIRO', 'OPERADOR_CENTRAL', 'ADMIN_PRIME', 'AVALIADOR_RT', 'AUDITOR'], desc: 'Validar atendimentos, autorizar Pix, conferir chaves, reembolsos e contestações.' },
   { to: 'responsaveis', label: 'Verificação de responsáveis', roles: ['OPERADOR_CENTRAL', 'AUDITOR'], desc: 'Verificar autorização antes de liberar acesso.' },
+  { to: 'beneficios', label: 'Voucher e pagamentos', roles: ['AVALIADOR_RT', 'ADMIN_PRIME', 'FINANCEIRO', 'AUDITOR'], desc: 'ONEMA Voucher (conceder benefício), tarifas do checkout, piloto Asaas e comprovantes de cortesia.' },
   { to: 'prime', label: 'PRIME', roles: ['ADMIN_PRIME', 'FINANCEIRO', 'AUDITOR'], desc: 'Parâmetros, catálogo, fornecedor, textos e gates.' },
   { to: 'campanhas', label: 'Campanhas do mês', roles: ['AVALIADOR_RT', 'GESTOR_CONTEUDO', 'ADMIN_ACADEMY', 'ADMIN_PRIME', 'AUDITOR'], desc: 'Campanhas preventivas mensais: prévia dos 12 meses, homologação e liberação do RT.' },
   { to: 'cafe', label: 'Café com a ONEMA', roles: ['GESTOR_CONTEUDO', 'ADMIN_PRIME', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Devocional diário: biblioteca anual e publicações por data.' },
@@ -77,6 +79,7 @@ export function AdminRoutes() {
         <Route path="lifescore" element={<LifeScoreAdminPage />} />
         <Route path="responsaveis" element={<SharesAdminPage />} />
         <Route path="prime" element={<PrimeAdminPage />} />
+        <Route path="beneficios" element={<BeneficiosPage />} />
         <Route path="cafe" element={<CafeAdminPage />} />
         <Route path="campanhas" element={<CampanhasAdminPage />} />
         <Route path="usuarios" element={<UsersPage />} />

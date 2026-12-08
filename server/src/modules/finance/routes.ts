@@ -4,6 +4,7 @@
  * ADMIN_PRIME dá a aprovação adicional (troca de chave, reprocessamento), AUDITOR só lê.
  * Especialista vê somente os próprios repasses; paciente vê somente o próprio reembolso.
  */
+import { issuePendingCourtesyReceipts } from '../billing/documents.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { all, one, run, tx } from '../../db/db.ts';
@@ -153,7 +154,10 @@ export async function financeRoutes(app: FastifyInstance) {
     const a = requireRoles(req, ['OPERADOR_CENTRAL', 'AVALIADOR_RT']);
     const { id } = parse(idParam, req.params);
     const b = parse(z.object({ approve: z.boolean(), note: z.string().trim().max(500).optional() }), req.body);
-    return await validatePayout(id, a.userId, b.approve, b.note || null, req.correlationId);
+    const r = await validatePayout(id, a.userId, b.approve, b.note || null, req.correlationId);
+    // Cortesia integral concluída e validada: emite o comprovante não fiscal (idempotente).
+    if (b.approve) await issuePendingCourtesyReceipts(null, req.correlationId);
+    return r;
   });
 
   app.post('/api/admin/finance/payouts/:id/authorize', async (req) => {

@@ -15,7 +15,9 @@ import { conflict, forbidden, notFound, unprocessable } from '../../lib/errors.t
 import { hmac, openField, safeEqual, sealField } from '../../lib/security.ts';
 import { nowIso, protocol, randomToken, uid } from '../../lib/util.ts';
 import { PAYMENT_METHOD_KEYS, SANDBOX_METHODS, notify, quote } from '../prime/core.ts';
-import { cancelPayment } from '../../lib/asaas.ts';
+import { cancelOrderPayment, realChargeAllowed } from '../../lib/asaas.ts';
+import { MODALITIES, PRICE_DIFF_NOTICE, checkoutOptions, currentFees } from '../billing/fees.ts';
+import { issuePendingCourtesyReceipts, walletDocuments } from '../billing/documents.ts';
 import { newVisitCode } from './visit.ts';
 import { primeActive } from './report-share.ts';
 import { patientPops } from '../pops/routes.ts';
@@ -27,7 +29,7 @@ import { careTimeline } from './timeline.ts';
 import { specialistNeeds, specialistPrefs } from './specialist-panel.ts';
 import { cpfSchema } from '../../lib/cpf.ts';
 import { currentVersion, offerByCode, publicOffer } from './catalog.ts';
-import { applyPaymentEvent, buildQuote, patientOrderView, placeOrder } from './core.ts';
+import { applyPaymentEvent, buildQuote, careQuote, patientOrderView, placeOrder } from './core.ts';
 import { DEMO_PATIENT_SQL, WAVE_FILTER_SQL, checkCoverage, demoOnlySpecialist, engineParams, eventState, offerLog, requestWindow, runOfferSweep, visibleOffers, windowDisplay } from './offer-engine.ts';
 import { markOfferPushPending } from '../push/web-push.ts';
 import { TERM_REQUIRED_MESSAGE, acceptedTermSnapshot, partnerTermOk, partnerTermStatus, termRequired } from '../specialist/partner-term.ts';
@@ -319,7 +321,8 @@ export async function careRoutes(app: FastifyInstance) {
   app.post('/api/care/requests/:id/checkout', async (req, reply) => {
     const a = patient(req);
     const { id } = parse(idParam, req.params);
-    const b = parse(z.object({ quoteVersion: z.number().int().min(1), paymentMethod: methodSchema, expectedTotalCents: z.number().int().min(0), payerCpf: cpfSchema.optional() }), req.body);
+    const b = parse(z.object({ quoteVersion: z.number().int().min(1), paymentMethod: methodSchema, expectedTotalCents: z.number().int().min(0), payerCpf: cpfSchema.optional(),
+      modality: z.enum(MODALITIES).optional(), installments: z.number().int().min(1).max(6).optional() }), req.body);
     // Orçamento vencido antes do pagamento: nova versão e novo aceite (sem cobrar). Pedido já em pagamento não é afetado.
     { const r0 = await ownRequest(id, a.userId);
       if (r0.status === 'ACEITO' && !(await one(`SELECT 1 AS ok FROM service_orders WHERE request_id = ? AND status IN ('PENDING_PAYMENT','PAID')`, id))) await expireQuoteIfNeeded(r0, a.userId, req.correlationId); }
@@ -330,7 +333,7 @@ export async function careRoutes(app: FastifyInstance) {
       // Cobrança do Asaas já emitida e ainda não paga: devolve o mesmo link (nunca cria segunda cobrança).
       const pending = await one<any>(`SELECT * FROM service_orders WHERE request_id = ? AND status = 'PENDING_PAYMENT'`, id);
       if (pending?.payment_url) {
-        return { status: 200, body: { paid: false, pending: true, paymentUrl: pending.payment_url, order: patientOrderView(pending),
+        return { status: 200, body: { paid: false, courtesy: false, pending: true, paymentUrl: pending.payment_url, order: patientOrderView(pending),
           message: 'Sua cobrança já foi emitida. Conclua o pagamento na página segura do Asaas.' } };
       }
       if (r.status === 'ORCAMENTO_PENDENTE') throw unprocessable('QUOTE_PENDING', 'Orçamento pendente: pagamento bloqueado até o valor completo.');
@@ -339,17 +342,44 @@ export async function careRoutes(app: FastifyInstance) {
       const accepted = JSON.parse(r.quote_json);
       const res = await placeOrder({
         patientId: a.userId, itemCode: r.item_code, paymentMethod: b.paymentMethod, expectedTotalCents: b.expectedTotalCents, payerCpf: b.payerCpf ?? null,
+        modality: b.modality, installments: b.installments,
         request: { id, location: r.location, acceptedSnapshot: { protocol: r.protocol, quoteVersion: r.quote_version, acceptedAt: r.accepted_at, materials: r.materials, whenPref: r.when_pref, whenDate: r.when_date, totalCents: accepted.totalCents } },
         correlationId: req.correlationId,
       });
       return {
         status: 201, body: {
-          paid: res.paid, pending: !!res.paymentUrl, paymentUrl: res.paymentUrl, order: patientOrderView(res.order),
-          message: res.paymentUrl ? 'Cobrança emitida. Conclua o pagamento na página segura do Asaas (Pix, boleto ou cartão).'
+          paid: res.paid, courtesy: res.courtesy, pending: !!res.paymentUrl, paymentUrl: res.paymentUrl, order: patientOrderView(res.order),
+          message: res.courtesy ? 'Atendimento confirmado em cortesia: nenhum pagamento necessário.'
+            : res.paymentUrl ? 'Cobrança emitida. Conclua o pagamento na página segura do Asaas.'
             : res.paid ? 'Pagamento confirmado (simulação). Seu pedido foi registrado.' : 'Pagamento não confirmado. Nenhum valor foi cobrado e o desconto PRIME não foi consumido. Tente novamente.',
         },
       };
     });
+  });
+
+  /**
+   * Modalidades e valores antes da cobrança (ONEMA-INT-001, seção 02): Pix/boleto sem acréscimo, crédito 1–6x com a tarifa
+   * vigente do RT e débito só se habilitado. Benefício ONEMA Voucher já aplicado (sem digitar código).
+   */
+  app.get('/api/care/requests/:id/checkout-options', async (req) => {
+    const a = patient(req);
+    const { id } = parse(idParam, req.params);
+    const r = await ownRequest(id, a.userId);
+    const q = await careQuote(a.userId, r.item_code);
+    const fees = await currentFees();
+    const net = q.finalPriceCents;
+    return {
+      basePriceCents: q.fullPriceCents, discountCents: q.discountCents, primeDiscountCents: q.primeDiscountCents, netCents: net,
+      voucher: q.voucher ? { code: q.voucher.code, kind: q.voucher.kind, discountCents: q.voucherDiscountCents,
+        label: q.voucher.kind === 'CORTESIA_INTEGRAL' ? 'Cortesia integral' : 'Benefício ONEMA Voucher' } : null,
+      courtesy: net === 0,
+      options: net === 0 ? [] : checkoutOptions(net, fees),
+      feeTableVersion: fees.version,
+      notice: PRICE_DIFF_NOTICE,
+      // Piloto com chave de produção: contas fora da lista não são cobradas (a tela avisa antes de confirmar).
+      pilotBlocked: net > 0 && !(await realChargeAllowed(a.userId)),
+      provider: config.paymentProvider,
+    };
   });
 
   app.post('/api/care/requests/:id/cancel', async (req) => {
@@ -361,7 +391,7 @@ export async function careRoutes(app: FastifyInstance) {
       // Desistência com cobrança do Asaas em aberto: cancela a cobrança e libera o desconto PRIME reservado.
       const pending = await one<any>(`SELECT * FROM service_orders WHERE request_id = ? AND status = 'PENDING_PAYMENT'`, id);
       if (pending) {
-        if (pending.provider === 'ASAAS' && pending.provider_ref) await cancelPayment(pending.provider_ref);
+        if (pending.provider === 'ASAAS' && pending.provider_ref) await cancelOrderPayment(pending);
         await applyPaymentEvent({ eventId: `withdraw_${pending.id}`, orderId: pending.id, type: 'PAYMENT_DECLINED', actorId: a.userId }, req.correlationId);
       }
       await run(`UPDATE care_requests SET status = 'DESISTENCIA', updated_at = ? WHERE id = ?`, nowIso(), id);
@@ -378,6 +408,7 @@ export async function careRoutes(app: FastifyInstance) {
   app.get('/api/care/wallet', async (req) => {
     const a = patient(req);
     await runOfferSweep();
+    await issuePendingCourtesyReceipts(a.userId);
     const events = await all<any>(`SELECT e.id, e.label, e.modality, e.status, e.accepted_at, e.completed_at, o.item_code, o.item_name, o.id AS order_id,
         e.window_start, e.window_end, e.window_label, e.plan_validated_at, e.attention, e.call_scheduled_at, e.schedule_status, e.schedule_change_at,
         r.id AS request_id, r.when_pref, r.when_date, u.name AS specialist_name, (SELECT stars FROM specialist_reviews s WHERE s.event_id = e.id) AS my_stars
@@ -393,6 +424,8 @@ export async function careRoutes(app: FastifyInstance) {
       done: events.filter((e) => e.status === 'CONCLUIDO').map((e) => ({ ...e, state: eventState(e) })),
       pendingRequests: open.map((r) => ({ id: r.id, protocol: r.protocol, status: r.status, itemName: JSON.parse(r.quote_json).offer.name, createdAt: r.created_at })),
       receipts,
+      // Minhas notas fiscais e comprovantes (todos os titulares, com ou sem PRIME).
+      documents: await walletDocuments(a.userId),
       // Evoluções de enfermagem assinadas pela especialista (registro clínico do titular).
       clinicalDocuments: (await all<any>(`SELECT v.id, v.signed_at, v.content_json, e.label, o.item_name, u.name AS specialist_name,
           (SELECT sa.coren_number || '-' || sa.coren_uf FROM specialist_applications sa WHERE sa.user_id = v.specialist_id AND sa.status = 'APROVADA') AS specialist_coren

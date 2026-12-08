@@ -15,6 +15,20 @@ import { currentParams, notify, quote, receipt, sandboxCharge } from '../prime/c
 import { offerByCode, publicOffer } from './catalog.ts';
 import { createPayment, dueDateFor, ensureCustomer } from '../../lib/asaas.ts';
 import { onOrderPaid } from './offer-engine.ts';
+import { ASAAS_BILLING, MODALITY_LABEL, currentFees, pickOption, type Modality } from '../billing/fees.ts';
+import { eligibleVoucher, patientVoucherView, releaseVoucherForOrder, reserveVoucher, useVoucherForOrder } from '../billing/voucher.ts';
+
+/**
+ * Orçamento do pedido de cuidado: preço da versão vigente − desconto. Havendo ONEMA Voucher elegível, ele substitui o
+ * desconto PRIME (não acumula; o desconto PRIME do ciclo continua disponível para outro pedido).
+ */
+export async function careQuote(patientId: string, itemCode: string, now = nowIso()) {
+  const q = await quote(patientId, itemCode, now);
+  const ev = await eligibleVoucher(patientId, itemCode, q.fullPriceCents);
+  if (!ev) return { ...q, primeDiscountCents: q.discountCents, voucher: null as any, voucherDiscountCents: 0 };
+  return { ...q, discountCents: ev.discountCents, finalPriceCents: q.fullPriceCents - ev.discountCents, noDiscountReason: null as string | null,
+    primeDiscountCents: 0, voucher: ev.voucher, voucherDiscountCents: ev.discountCents };
+}
 
 /** Mês de referência (São Paulo) para ofertas mensais: chave de não duplicidade CAT-08/PAC-05. */
 export function billingPeriod(iso = nowIso()) {
@@ -39,13 +53,13 @@ export async function buildQuote(patientId: string, f: RequestFields, quoteVersi
   const offer = await offerByCode(f.itemCode, now);
   if (!offer || !offer.item.active) throw notFound('Atendimento não disponível no catálogo.');
   if (offer.item.need !== f.need) throw unprocessable('NEED_MISMATCH', 'O atendimento escolhido não corresponde à necessidade selecionada.');
-  const q = await quote(patientId, f.itemCode, now);
+  const q = await careQuote(patientId, f.itemCode, now);
   const params = await currentParams();
   const pendingReasons: string[] = [];
   if (f.materialsSupplyRequested) {
     pendingReasons.push('Fornecimento de materiais pela ONEMA: não há item, preço e fornecedor aprovados. O orçamento fica pendente e o pagamento bloqueado até o valor completo.');
   }
-  const noDiscountReason = q.discountCents ? null
+  const noDiscountReason = q.discountCents || q.voucher ? null
     : q.noDiscountReason ?? `Desconto PRIME disponível somente para assinantes ativos (adesão separada de ${brl(params.monthly_price_cents)}/mês).`;
   return {
     quoteVersion, issuedAt: now,
@@ -53,6 +67,8 @@ export async function buildQuote(patientId: string, f: RequestFields, quoteVersi
     basePriceCents: q.fullPriceCents,
     additions: [] as { label: string; cents: number }[],
     discountCents: q.discountCents,
+    primeDiscountCents: q.primeDiscountCents,
+    voucher: q.voucher ? patientVoucherView(q.voucher, q.voucherDiscountCents) : null,
     totalCents: q.finalPriceCents,
     noDiscountReason,
     primeActive: q.primeActive,
@@ -65,6 +81,8 @@ export async function buildQuote(patientId: string, f: RequestFields, quoteVersi
 
 interface PlaceOrderInput {
   patientId: string; itemCode: string; paymentMethod: string; expectedTotalCents: number; payerCpf?: string | null;
+  /** Modalidade escolhida no app antes da cobrança (padrão: Pix, sem acréscimo) e parcelas do crédito. */
+  modality?: Modality; installments?: number;
   request?: { id: string; location: string; acceptedSnapshot: any } | null;
   correlationId: string | null;
 }
@@ -72,14 +90,22 @@ interface PlaceOrderInput {
 /** Cria o pedido (dentro da transação do chamador) e processa a cobrança simulada. */
 export async function placeOrder(inp: PlaceOrderInput) {
   const now = nowIso();
-  const q = await quote(inp.patientId, inp.itemCode, now);
+  const q = await careQuote(inp.patientId, inp.itemCode, now);
   const { sub, cycle } = q._internal;
-  if (q.finalPriceCents !== inp.expectedTotalCents) {
-    const { _internal, ...fresh } = q;
+  // Base líquida comercial = preço-base − desconto; o acréscimo do cartão incide depois (nunca sobre o desconto).
+  const net = q.finalPriceCents;
+  const courtesy = net === 0;
+  const fees = await currentFees(now);
+  const modality: Modality = inp.modality ?? 'PIX';
+  const opt = courtesy ? null : pickOption(net, fees, modality, inp.installments ?? 1);
+  const chargeTotal = courtesy ? 0 : opt?.totalCents ?? net;
+  if (chargeTotal !== inp.expectedTotalCents) {
+    const { _internal, voucher, ...fresh } = q;
     throw conflict('PRICE_CHANGED', q.noDiscountReason
       ? `O valor mudou desde a sua consulta: ${q.noDiscountReason}. Confira o novo total antes de pagar.`
-      : 'O valor mudou desde a sua consulta. Confira o novo total antes de pagar.', { quote: fresh });
+      : 'O valor mudou desde a sua consulta. Confira o novo total antes de pagar.', { quote: { ...fresh, chargeTotalCents: chargeTotal } });
   }
+  if (!courtesy && (!opt || !opt.available)) throw unprocessable('MODALITY_UNAVAILABLE', opt?.reason ?? 'Modalidade de pagamento indisponível. Escolha outra.');
   const offer = (await offerByCode(inp.itemCode, now))!;
   const { item, version, components } = offer;
   const period = version.recurring === 'MENSAL' ? billingPeriod(now) : null;
@@ -88,19 +114,27 @@ export async function placeOrder(inp: PlaceOrderInput) {
     throw conflict('ALREADY_CONTRACTED', 'Este monitoramento mensal já está contratado neste mês. CAT-08 e PAC-05 são a mesma oferta: não há segunda cobrança.');
   }
   const orderId = uid();
+  const subsidy = q.voucher ? Math.max(0, (version.payout_total_cents ?? 0) - net) : 0;
+  const provider = courtesy ? 'CORTESIA' : config.paymentProvider;
   const snapshot = {
     item: publicOffer(offer), versionId: version.id, versionNo: version.version, components,
     payoutTotalCents: version.payout_total_cents, actsTotal: version.acts_total,
     basePriceCents: q.fullPriceCents, discountCents: q.discountCents, totalCents: q.finalPriceCents,
-    noDiscountReason: q.noDiscountReason, cycleId: q.discountCents ? cycle!.id : null, request: inp.request?.acceptedSnapshot ?? null,
+    noDiscountReason: q.noDiscountReason, cycleId: q.primeDiscountCents ? cycle!.id : null, request: inp.request?.acceptedSnapshot ?? null,
+    payment: courtesy ? { modality: 'CORTESIA' } : { modality, label: opt!.label, installments: opt!.installments, installmentValues: opt!.installmentValues,
+      netCents: net, surchargeCents: opt!.surchargeCents, fixedCents: opt!.fixedCents, bps: opt!.bps, totalCents: chargeTotal, feeTableVersion: fees.version },
+    voucher: q.voucher ? { code: q.voucher.code, kind: q.voucher.kind, discountCents: q.voucherDiscountCents } : null,
   };
   try {
     await run(`INSERT INTO service_orders (id, patient_id, catalog_item_id, item_code, item_name, item_kind, full_price_cents, discount_cents, final_price_cents,
          payout_basis_cents, no_discount_reason, status, provider, created_at, request_id, version_id, version_no, canonical_code, billing_period,
-         payout_total_cents, acts_total, snapshot_json, cycle_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      orderId, inp.patientId, item.id, item.code, item.name, item.kind, q.fullPriceCents, q.discountCents, q.finalPriceCents,
-      q.fullPriceCents, q.noDiscountReason, 'PENDING_PAYMENT', config.paymentProvider, now, inp.request?.id ?? null, version.id, version.version,
-      item.canonical_code ?? item.code, period, version.payout_total_cents, version.acts_total, JSON.stringify(snapshot), q.discountCents ? cycle!.id : null);
+         payout_total_cents, acts_total, snapshot_json, cycle_id, payment_modality, installments, net_commercial_cents, card_fee_cents, fee_table_version,
+         voucher_id, voucher_discount_cents, subsidy_cents) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      orderId, inp.patientId, item.id, item.code, item.name, item.kind, q.fullPriceCents, q.discountCents, chargeTotal,
+      q.fullPriceCents, q.noDiscountReason, 'PENDING_PAYMENT', provider, now, inp.request?.id ?? null, version.id, version.version,
+      item.canonical_code ?? item.code, period, version.payout_total_cents, version.acts_total, JSON.stringify(snapshot), q.primeDiscountCents ? cycle!.id : null,
+      courtesy ? 'CORTESIA' : modality, opt?.installments ?? 1, net, opt?.surchargeCents ?? 0, courtesy ? null : fees.version,
+      q.voucher?.id ?? null, q.voucherDiscountCents, subsidy);
   } catch (e) {
     if (isUniqueViolation(e)) throw conflict('ALREADY_CONTRACTED', 'Já existe um pedido em andamento ou pago para esta contratação.');
     throw e;
@@ -115,7 +149,10 @@ export async function placeOrder(inp: PlaceOrderInput) {
            VALUES (?,?,?,?,?,?,?,?,?,?,?)`, uid(), orderId, seq, c.act, label, c.modality, c.unit, 'AGUARDANDO_PAGAMENTO', inp.request?.location ?? null, now, now);
     }
   }
-  if (q.discountCents > 0) {
+  if (q.voucher && !(await reserveVoucher(q.voucher.id, orderId, q.voucherDiscountCents, subsidy, inp.patientId, inp.correlationId))) {
+    throw conflict('VOUCHER_UNAVAILABLE', 'O benefício ONEMA Voucher deixou de estar disponível. Confira o novo total antes de pagar.');
+  }
+  if (q.primeDiscountCents > 0) {
     try {
       await run(`INSERT INTO discount_reservations (id, subscription_id, cycle_id, order_id, amount_cents, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`,
         uid(), sub.id, cycle.id, orderId, q.discountCents, 'RESERVED', now, now);
@@ -125,23 +162,80 @@ export async function placeOrder(inp: PlaceOrderInput) {
     await audit({ actorId: inp.patientId, action: 'DESCONTO_RESERVADO', subjectType: 'service_order', subjectId: orderId, correlationId: inp.correlationId, meta: { cycleId: cycle.id } });
   }
   await audit({ actorId: inp.patientId, action: 'ORDER_CREATED', subjectType: 'service_order', subjectId: orderId, correlationId: inp.correlationId,
-    meta: { item: item.code, version: version.version, total: q.finalPriceCents } });
+    meta: { item: item.code, version: version.version, total: chargeTotal, modality: courtesy ? 'CORTESIA' : modality, installments: opt?.installments ?? 1, voucher: q.voucher?.code ?? null } });
+  if (courtesy) {
+    // Total zero: nenhuma cobrança, nenhum redirecionamento ao Asaas. Registro de CORTESIA_AUTORIZADA (nunca pagamento recebido).
+    await authorizeCourtesy(orderId, inp.patientId, inp.correlationId);
+    const order = await one<any>('SELECT * FROM service_orders WHERE id = ?', orderId);
+    return { order, paid: false, courtesy: true, paymentUrl: null as string | null };
+  }
   if (config.paymentProvider === 'ASAAS') {
     // Cobrança real: o pedido aguarda o pagamento na página do Asaas; a confirmação chega pelo webhook.
     const customer = await ensureCustomer(inp.patientId, inp.payerCpf);
     const snap = inp.request?.acceptedSnapshot ?? {};
-    const p = await createPayment({ customer, valueCents: q.finalPriceCents, description: `ONEMA SAÚDE · ${item.code} ${item.name}`, externalReference: `care:${orderId}`,
-      dueDate: dueDateFor({ whenPref: snap.whenPref, whenDate: snap.whenDate }) });
-    await run('UPDATE service_orders SET provider_ref = ?, payment_url = ? WHERE id = ?', p.id, p.invoiceUrl, orderId);
+    const p = await createPayment({ customer, valueCents: chargeTotal, description: `ONEMA SAÚDE · ${item.code} ${item.name} · ${opt!.label}`, externalReference: `care:${orderId}`,
+      dueDate: dueDateFor({ whenPref: snap.whenPref, whenDate: snap.whenDate }), billingType: ASAAS_BILLING[modality], installments: opt!.installments });
+    await run('UPDATE service_orders SET provider_ref = ?, payment_url = ?, provider_installment_ref = ? WHERE id = ?', p.id, p.invoiceUrl, p.installment, orderId);
     const order = await one<any>('SELECT * FROM service_orders WHERE id = ?', orderId);
-    return { order, paid: false, paymentUrl: p.invoiceUrl };
+    return { order, paid: false, courtesy: false, paymentUrl: p.invoiceUrl };
   }
   const pay = sandboxCharge(inp.paymentMethod);
   await run('UPDATE service_orders SET provider_ref = ? WHERE id = ?', pay.ref, orderId);
   // O retorno do provedor é tratado como evento (o mesmo caminho do webhook): idempotente por id do evento.
   await applyPaymentEvent({ eventId: `${pay.ref}_${pay.ok ? 'ok' : 'fail'}`, orderId, type: pay.ok ? 'PAYMENT_CONFIRMED' : 'PAYMENT_DECLINED' }, inp.correlationId);
   const order = await one<any>('SELECT * FROM service_orders WHERE id = ?', orderId);
-  return { order, paid: pay.ok, paymentUrl: null as string | null };
+  return { order, paid: pay.ok, courtesy: false, paymentUrl: null as string | null };
+}
+
+/**
+ * Cortesia integral autorizada (total zero): libera agenda, oferta ao especialista e repasse integral pelo mesmo caminho
+ * do pagamento confirmado, mas registra CORTESIA_AUTORIZADA — nunca pagamento recebido. Deve rodar dentro de transação.
+ */
+export async function authorizeCourtesy(orderId: string, actorId: string | null, correlationId: string | null) {
+  const o = await one<any>('SELECT * FROM service_orders WHERE id = ? FOR UPDATE', orderId);
+  if (!o) throw notFound('Pedido não encontrado.');
+  if (o.status !== 'PENDING_PAYMENT' || o.final_price_cents !== 0 || o.provider !== 'CORTESIA') return { applied: false };
+  const now = nowIso();
+  await run('INSERT INTO care_payment_events (id, provider_event_id, order_id, type, applied, received_at) VALUES (?,?,?,?,?,?)',
+    uid(), `cortesia_${o.id}`, o.id, 'CORTESIA_AUTORIZADA', 1, now);
+  await run(`UPDATE service_orders SET courtesy_authorized_at = ? WHERE id = ?`, now, o.id);
+  await releaseOrder(o, now, actorId, correlationId, true);
+  return { applied: true };
+}
+
+/** Pedido confirmado (pago ou cortesia): consumo de benefícios, ofertas, reserva do repasse integral e comprovantes. */
+async function releaseOrder(o: any, now: string, actorId: string | null, correlationId: string | null, courtesy: boolean) {
+  const reservation = await one<any>(`SELECT * FROM discount_reservations WHERE order_id = ? AND status IN ('RESERVED','USED')`, o.id);
+  // "paid_at" marca a liberação do pedido; na cortesia, o registro é courtesy_authorized_at (não há recebimento).
+  await run(`UPDATE service_orders SET status = 'PAID', paid_at = ? WHERE id = ?`, now, o.id);
+  if (reservation?.status === 'RESERVED') {
+    await run(`UPDATE discount_reservations SET status = 'USED', updated_at = ? WHERE id = ?`, now, reservation.id);
+    await audit({ actorId, action: 'DESCONTO_USADO', subjectType: 'service_order', subjectId: o.id, correlationId });
+  }
+  await useVoucherForOrder(o.id, actorId, correlationId);
+  // Motor de ofertas (PAC-03): só o primeiro evento entra em oferta; os demais ficam "A programar" (uma única vez).
+  await onOrderPaid(o.id, o.request_id ?? null);
+  // Reserva do repasse integral por evento (unicidade por evento impede reserva dupla). Desconto e cortesia não reduzem o repasse.
+  for (const e of await all<any>('SELECT id, unit_payout_cents FROM care_events WHERE order_id = ?', o.id)) {
+    await run(`INSERT INTO payout_entries (id, order_id, event_id, amount_cents, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?)
+         ON CONFLICT (event_id) DO NOTHING`, uid(), o.id, e.id, e.unit_payout_cents, 'RESERVADO', now, now);
+  }
+  if (o.request_id) await run(`UPDATE care_requests SET status = 'PEDIDO_GERADO', order_id = ?, updated_at = ? WHERE id = ?`, o.id, now, o.request_id);
+  if (courtesy) {
+    await audit({ actorId, action: 'CORTESIA_AUTORIZADA', subjectType: 'service_order', subjectId: o.id, correlationId, meta: { item: o.item_code } });
+    const text = `Pedido ${o.item_code} — ${o.item_name} (versão ${o.version_no ?? 1}). Valor do atendimento: ${brl(o.full_price_cents)}. ` +
+      `Benefício ONEMA Voucher: cortesia integral. Valor a pagar: ${brl(0)} — nenhum pagamento necessário. Próximo passo: a Central ONEMA confirma a agenda com um especialista validado.`;
+    await receipt(o.patient_id, 'PEDIDO', o.id.slice(0, 8).toUpperCase(), text);
+    await notify(o.patient_id, 'ESSENCIAL', 'Atendimento confirmado em cortesia', text);
+    return;
+  }
+  await audit({ actorId, action: 'ORDER_PAID', subjectType: 'service_order', subjectId: o.id, correlationId, meta: { item: o.item_code } });
+  const card = o.card_fee_cents ? ` Acréscimo do cartão: ${brl(o.card_fee_cents)}${o.installments > 1 ? ` (${o.installments}x)` : ''}.` : '';
+  const disc = o.voucher_discount_cents ? `Benefício ONEMA Voucher: ${brl(o.voucher_discount_cents)}` : `Desconto PRIME: ${brl(o.discount_cents)}`;
+  const text = `Pedido ${o.item_code} — ${o.item_name} (versão ${o.version_no ?? 1}). Preço: ${brl(o.full_price_cents)}. ${disc}.${card} ` +
+    `Total pago: ${brl(o.final_price_cents)}${o.provider === 'SANDBOX' ? ' (pagamento simulado)' : ''}. Próximo passo: a Central ONEMA confirma a agenda com um especialista validado.`;
+  await receipt(o.patient_id, 'PEDIDO', o.id.slice(0, 8).toUpperCase(), text);
+  await notify(o.patient_id, 'ESSENCIAL', 'Pedido confirmado', text);
 }
 
 const TRANSITIONS: Record<string, { from: string; to: string }> = {
@@ -172,30 +266,14 @@ export async function applyPaymentEvent(ev: { eventId: string; orderId: string; 
   }
   const reservation = await one<any>(`SELECT * FROM discount_reservations WHERE order_id = ? AND status IN ('RESERVED','USED')`, o.id);
   if (ev.type === 'PAYMENT_CONFIRMED') {
-    await run(`UPDATE service_orders SET status = 'PAID', paid_at = ? WHERE id = ?`, now, o.id);
-    if (reservation?.status === 'RESERVED') {
-      await run(`UPDATE discount_reservations SET status = 'USED', updated_at = ? WHERE id = ?`, now, reservation.id);
-      await audit({ actorId: ev.actorId ?? null, action: 'DESCONTO_USADO', subjectType: 'service_order', subjectId: o.id, correlationId });
-    }
-    // Motor de ofertas (PAC-03): só o primeiro evento entra em oferta; os demais ficam "A programar" (uma única vez).
-    await onOrderPaid(o.id, o.request_id ?? null);
-    // Reserva do repasse integral por evento (unicidade por evento impede reserva dupla).
-    for (const e of await all<any>('SELECT id, unit_payout_cents FROM care_events WHERE order_id = ?', o.id)) {
-      await run(`INSERT INTO payout_entries (id, order_id, event_id, amount_cents, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?)
-           ON CONFLICT (event_id) DO NOTHING`, uid(), o.id, e.id, e.unit_payout_cents, 'RESERVADO', now, now);
-    }
-    if (o.request_id) await run(`UPDATE care_requests SET status = 'PEDIDO_GERADO', order_id = ?, updated_at = ? WHERE id = ?`, o.id, now, o.request_id);
-    await audit({ actorId: ev.actorId ?? null, action: 'ORDER_PAID', subjectType: 'service_order', subjectId: o.id, correlationId, meta: { item: o.item_code } });
-    const text = `Pedido ${o.item_code} — ${o.item_name} (versão ${o.version_no ?? 1}). Preço: ${brl(o.full_price_cents)}. Desconto PRIME: ${brl(o.discount_cents)}. ` +
-      `Total pago: ${brl(o.final_price_cents)}${o.provider === 'SANDBOX' ? ' (pagamento simulado)' : ''}. Próximo passo: a Central ONEMA confirma a agenda com um especialista validado.`;
-    await receipt(o.patient_id, 'PEDIDO', o.id.slice(0, 8).toUpperCase(), text);
-    await notify(o.patient_id, 'ESSENCIAL', 'Pedido confirmado', text);
+    await releaseOrder(o, now, ev.actorId ?? null, correlationId, false);
   } else if (ev.type === 'PAYMENT_DECLINED') {
     await run(`UPDATE service_orders SET status = 'FAILED' WHERE id = ?`, o.id);
     if (reservation) {
       await run(`UPDATE discount_reservations SET status = 'RELEASED', release_reason = 'PAGAMENTO_NAO_CONFIRMADO', updated_at = ? WHERE id = ?`, now, reservation.id);
       await audit({ actorId: ev.actorId ?? null, action: 'DESCONTO_LIBERADO', subjectType: 'service_order', subjectId: o.id, correlationId });
     }
+    await releaseVoucherForOrder(o.id, 'PAGAMENTO_NAO_CONFIRMADO_OU_DESISTENCIA', ev.actorId ?? null, correlationId);
     await run(`UPDATE care_events SET status = 'CANCELADO', updated_at = ? WHERE order_id = ?`, now, o.id);
     await audit({ actorId: ev.actorId ?? null, action: 'ORDER_PAYMENT_FAILED', subjectType: 'service_order', subjectId: o.id, correlationId });
   } else {
@@ -222,5 +300,10 @@ export function patientOrderView(o: any) {
     actsTotal: o.acts_total, billingPeriod: o.billing_period, provider: o.provider, refundedCents: o.refunded_cents ?? 0,
     createdAt: o.created_at, paidAt: o.paid_at, refundedAt: o.refunded_at, offer: snap?.item ?? null, cycleId: o.cycle_id,
     paymentUrl: o.status === 'PENDING_PAYMENT' ? o.payment_url ?? null : null,
+    courtesy: o.provider === 'CORTESIA', voucherDiscountCents: o.voucher_discount_cents ?? 0,
+    payment: o.payment_modality && o.payment_modality !== 'CORTESIA' ? {
+      modality: o.payment_modality, label: snap?.payment?.label ?? MODALITY_LABEL[o.payment_modality as Modality] ?? o.payment_modality,
+      installments: o.installments ?? 1, installmentValues: snap?.payment?.installmentValues ?? null, netCents: o.net_commercial_cents ?? null, surchargeCents: o.card_fee_cents ?? 0,
+    } : null,
   };
 }
