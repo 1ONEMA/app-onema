@@ -6,6 +6,7 @@ import { dateTime, money } from '../../lib/format';
 import { Badge, Empty, ErrorState, Loading } from '../../ui/ui';
 import { IconStar } from '../../ui/icons';
 import { CampaignCard, TipCard } from '../../ui/Preventive';
+import { CandidateNotice, useSpecialistPending } from '../../ui/CandidateNotice';
 
 /**
  * Telas da especialista (Ajustes de Telas 29/11/2026, p. 5): Início "Bem-vinda à ONEMA ONE", Agenda e Meu Painel.
@@ -54,6 +55,7 @@ export function SpecialistHome() {
     <div className="big-text">
       <h1 className="screen-title">Bem-vinda à ONEMA ONE</h1>
       <p className="screen-lead">{me?.user?.name ? `Olá, ${firstName(me.user.name)}. ` : ''}Seu espaço na rede de especialistas.</p>
+      <CandidateNotice />
       {summary.error && <ErrorState error={summary.error} onRetry={summary.reload} />}
       <div className="nav-tiles">
         <NavTile to="/especialista/avaliacoes" title={`Avaliações recebidas${r?.average ? ` · ${String(r.average).replace('.', ',')} ★` : ''}`}
@@ -117,6 +119,7 @@ export function SpecialistAgendaPage() {
     <div className="big-text">
       <h1 className="screen-title">Minha Agenda</h1>
       <p className="screen-lead">Atendimentos confirmados e calendário profissional.</p>
+      <CandidateNotice />
       <h2 className="section-title">Atendimentos confirmados</h2>
       {!confirmed.length ? <div className="surface"><Empty title="Nenhum atendimento confirmado no momento." action={<Link to="/especialista#ofertas" className="btn deep">Ver oportunidades</Link>} /></div> : (
         <ul className="list surface">{confirmed.map((m) => (
@@ -172,13 +175,14 @@ function MonthCalendar({ month, today, marks, onMonth }: { month: string; today:
 /** Meu Painel: Meu Financeiro, Meus atendimentos e Minha conta (sequência do print 4). */
 export function SpecialistDashboardPage() {
   const panel = useApi<any>('/api/care/specialist/panel');
+  const pending = useSpecialistPending();
   useEffect(() => { document.title = 'Meu Painel · ONEMA ONE'; }, []);
   const f = panel.data?.finance;
   return (
     <div className="big-text">
       <h1 className="screen-title">Meu Painel</h1>
       {panel.error && <ErrorState error={panel.error} onRetry={panel.reload} />}
-      {panel.data && panel.data.status !== 'ATIVO_APTO' && (
+      {pending ? <CandidateNotice /> : panel.data && panel.data.status !== 'ATIVO_APTO' && (
         <div className="callout">
           <strong>Cadastro em habilitação{panel.data.validation?.label ? `: ${panel.data.validation.label}` : ''}.</strong> Novos atendimentos ficam liberados após a Jornada de Integração e o credenciamento final.
           <div className="row mt"><Link to="/academy" className="btn deep">Acessar a ONEMA Academy</Link><Link to="/especialista/candidatura" className="btn secondary">Ver meu cadastro</Link></div>

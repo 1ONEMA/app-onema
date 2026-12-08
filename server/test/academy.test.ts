@@ -58,8 +58,10 @@ async function answers(attempt: any, keys: Map<string, string>, wrongPositions: 
 describe('Acesso, pagamento e matrícula', () => {
   it('parceiro não elegível é bloqueado (ACA-T002)', async () => {
     const c = new Client(app); await c.login(emailOf('especialista2'));
+    // Sem validação do RT, nem o pedido da taxa é gerado (Ajustes de navegação e perfis, 08/12/2026).
     const o = await c.post('/api/academy/payment-orders', {}, true);
-    await c.post(`/api/academy/payment-orders/${o.body.order.id}/sandbox-pay`, { outcome: 'APROVADO' });
+    expect(o.status).toBe(403);
+    expect(o.body.error.code).toBe('NOT_ELIGIBLE');
     const e = await c.post('/api/academy/enrollments', {}, true);
     expect(e.status).toBe(403);
     expect(e.body.error.code).toBe('NOT_ELIGIBLE');

@@ -8,6 +8,7 @@ import { audit } from '../../lib/audit.ts';
 import { SESSION_COOKIE, isBlockedDemoStaff, needsMfa, parse, requireUser, type AuthCtx } from '../../lib/context.ts';
 import { AppError, badRequest, conflict, forbidden, unauthorized } from '../../lib/errors.ts';
 import { ADMIN_ROLES } from '../../lib/roles.ts';
+import { PARTNER_STATE_LABEL, partnerActive, partnerState } from '../specialist/validation.ts';
 import {
   DUMMY_HASH, hashPassword, needsRehash, newTotpSecret, openField, rateLimit, sealField, totpStep, verifyPassword,
 } from '../../lib/security.ts';
@@ -30,12 +31,23 @@ async function createSession(reply: FastifyReply, userId: string) {
   return sha256(sid);
 }
 
-export function meResponse(req: FastifyRequest) {
+/**
+ * Etapa do especialista (Ajustes de navegação e perfis, 08/12/2026), calculada no servidor a partir da candidatura,
+ * da Academy e do credenciamento: mantém o contexto ONEMA ONE após login, recarga ou retomada do cadastro.
+ */
+async function specialistStage(userId: string, roles: string[]) {
+  if (!roles.includes('ESPECIALISTA') && !(await one('SELECT 1 AS ok FROM specialist_applications WHERE user_id = ?', userId))) return null;
+  const ps = await partnerState(userId);
+  const active = await partnerActive(userId);
+  return { state: ps.state, label: PARTNER_STATE_LABEL[ps.state], active, applicationStatus: ps.application?.status ?? null };
+}
+
+export async function meResponse(req: FastifyRequest) {
   const a = req.auth;
   if (!a) return { user: null };
   const isAdmin = a.roles.some((r) => ADMIN_ROLES.includes(r));
   return {
-    user: { id: a.userId, name: a.name, email: a.email, roles: a.roles, academyEligible: a.academyEligible },
+    user: { id: a.userId, name: a.name, email: a.email, roles: a.roles, academyEligible: a.academyEligible, specialist: await specialistStage(a.userId, a.roles) },
     csrfToken: a.csrf,
     mfa: {
       required: config.requireAdminMfa && isAdmin,
@@ -56,32 +68,40 @@ async function reloadAuth(req: FastifyRequest, sessionHash: string) {
 }
 
 export async function authRoutes(app: FastifyInstance) {
-  app.get('/api/auth/me', async (req) => meResponse(req));
+  app.get('/api/auth/me', async (req) => await meResponse(req));
 
   app.post('/api/auth/register', { config: { public: true } }, async (req, reply) => {
-    if (!await rateLimit(`register:${req.ip}`, 10, 3600_000)) throw new AppError(429, 'RATE_LIMIT', 'Muitas tentativas. Aguarde e tente novamente.');
+    if (!await rateLimit(`register:${req.ip}`, config.registerRateLimit, 3600_000)) throw new AppError(429, 'RATE_LIMIT', 'Muitas tentativas. Aguarde e tente novamente.');
     const body = parse(z.object({
       name: z.string().trim().min(3, 'Informe seu nome completo.').max(120),
       email: emailSchema,
       password: passwordSchema,
       referralCode: z.string().trim().regex(/^[A-Za-z0-9]{6,12}$/).optional(),
+      // Intenção de perfil no autocadastro (08/12/2026): só PACIENTE ou ESPECIALISTA (candidata). Perfis de equipe nunca são autoatribuídos.
+      profile: z.enum(['PACIENTE', 'ESPECIALISTA']).default('PACIENTE'),
     }), req.body);
+    const specialist = body.profile === 'ESPECIALISTA';
     const id = uid();
     const referrer = body.referralCode ? await one<any>('SELECT id FROM users WHERE referral_code = ?', body.referralCode.toUpperCase()) : null;
     await tx(async () => {
       if (await one('SELECT 1 FROM users WHERE email = ?', body.email)) {
-        throw conflict('EMAIL_IN_USE', 'Já existe uma conta com este e-mail. Use "Esqueci minha senha" se necessário.');
+        // Sem duplicar identidade nem converter o perfil existente: incluir outro perfil é ação explícita da Central/RT.
+        throw conflict('EMAIL_IN_USE', specialist
+          ? 'Já existe uma conta com este e-mail. Entre com ela (ou use "Esqueci minha senha"). Para incluir o perfil de especialista ONEMA ONE em uma conta existente, fale com a Central ONEMA: a inclusão é feita somente após a validação do RT.'
+          : 'Já existe uma conta com este e-mail. Use "Esqueci minha senha" se necessário.');
       }
       const now = nowIso();
       await run(`INSERT INTO users (id, email, name, password_hash, created_at, updated_at, referred_by) VALUES (?,?,?,?,?,?,?)`,
         id, body.email, body.name, hashPassword(body.password), now, now, referrer?.id ?? null);
-      await run(`INSERT INTO user_roles (user_id, role, granted_by, granted_at) VALUES (?, 'PACIENTE', NULL, ?)`, id, now);
-      await audit({ actorId: id, action: 'USER_REGISTERED', subjectType: 'user', subjectId: id, correlationId: req.correlationId });
+      // Especialista: perfil exclusivo de candidata ONEMA ONE (sem PACIENTE/titular). A elegibilidade à Academy e as ofertas
+      // continuam bloqueadas até a validação documental pelo RT, a Jornada de Integração e o credenciamento final.
+      await run(`INSERT INTO user_roles (user_id, role, granted_by, granted_at) VALUES (?, ?, NULL, ?)`, id, body.profile, now);
+      await audit({ actorId: id, action: 'USER_REGISTERED', subjectType: 'user', subjectId: id, correlationId: req.correlationId, meta: { profile: body.profile } });
     });
     const h = await createSession(reply, id);
     await reloadAuth(req, h);
     reply.code(201);
-    return meResponse(req);
+    return await meResponse(req);
   });
 
   app.post('/api/auth/login', { config: { public: true } }, async (req, reply) => {
@@ -105,7 +125,7 @@ export async function authRoutes(app: FastifyInstance) {
     const h = await createSession(reply, u.id);
     await audit({ actorId: u.id, action: 'LOGIN', subjectType: 'session', subjectId: h.slice(0, 12), correlationId: req.correlationId });
     await reloadAuth(req, h);
-    return meResponse(req);
+    return await meResponse(req);
   });
 
   app.post('/api/auth/logout', async (req, reply) => {
@@ -210,7 +230,7 @@ export async function authRoutes(app: FastifyInstance) {
       await audit({ actorId: a.userId, action: 'MFA_ENABLED', subjectType: 'user', subjectId: a.userId, correlationId: req.correlationId });
     });
     await reloadAuth(req, a.sessionHash);
-    return meResponse(req);
+    return await meResponse(req);
   });
 
   app.post('/api/auth/mfa/verify', async (req) => {
@@ -229,7 +249,7 @@ export async function authRoutes(app: FastifyInstance) {
     await run('UPDATE sessions SET mfa_verified = 1 WHERE id_hash = ?', a.sessionHash);
     await audit({ actorId: a.userId, action: 'MFA_VERIFIED', subjectType: 'session', subjectId: a.sessionHash.slice(0, 12), correlationId: req.correlationId });
     await reloadAuth(req, a.sessionHash);
-    return meResponse(req);
+    return await meResponse(req);
   });
 
   // Avisos in-app do próprio usuário

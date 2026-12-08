@@ -1,0 +1,63 @@
+1
+00:00:02,100 --> 00:00:04,315
+André, companheiro de Joana: Joana... posso sentar aqui?
+
+2
+00:00:04,755 --> 00:00:08,024
+Joana: Pode. Só não me fala que é normal e vai passar.
+
+3
+00:00:08,344 --> 00:00:09,460
+André, companheiro de Joana: Tá doendo?
+
+4
+00:00:09,710 --> 00:00:15,626
+Joana: Tá. Eu fico esperando a próxima mamada com medo. E depois me sinto horrível por sentir medo.
+
+5
+00:00:16,006 --> 00:00:19,065
+André, companheiro de Joana: Você não é uma mãe pior por precisar de ajuda.
+
+6
+00:00:19,275 --> 00:00:23,585
+Joana: Eu achei que ia saber. Todo mundo fala como se fosse tão simples...
+
+7
+00:00:24,025 --> 00:00:31,337
+André, companheiro de Joana: Vamos procurar orientação. A unidade de saúde ou o banco de leite humano pode ajudar com a dor e com a mamada.
+
+8
+00:00:31,587 --> 00:00:33,666
+Joana: E se eu não conseguir amamentar?
+
+9
+00:00:34,046 --> 00:00:42,019
+André, companheiro de Joana: A equipe vai avaliar você e o bebê e orientar um plano seguro de alimentação. Você merece cuidado em qualquer situação.
+
+10
+00:00:42,229 --> 00:00:44,902
+Joana: Eu queria conseguir perguntar sem chorar.
+
+11
+00:00:45,222 --> 00:00:49,787
+André, companheiro de Joana: Pode perguntar chorando. Eu fico com você, se quiser.
+
+12
+00:00:50,037 --> 00:00:54,334
+Joana: Quero. Mas agora... você pode fazer alguma coisa pra eu comer?
+
+13
+00:00:54,774 --> 00:00:58,525
+André, companheiro de Joana: Posso. E cuido da casa enquanto você come.
+
+14
+00:00:58,735 --> 00:01:01,368
+Joana: Obrigada por perguntar o que eu precisava.
+
+15
+00:01:01,688 --> 00:01:05,012
+André, companheiro de Joana: Não precisa dar conta de tudo sozinha, Joana.
+
+16
+00:01:06,112 --> 00:01:09,356
+André, companheiro de Joana: ONEMA SAÚDE.... ONEMA PRIME.

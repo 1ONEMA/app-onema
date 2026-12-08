@@ -11,6 +11,7 @@ import { SpecialistAlertsSection } from '../carteira/CarteiraPages';
 import { SpecialistPanel } from '../care/SpecialistPanel';
 import { CALL_CHANGED_EVENT, OFFERS_EVENT, pendingDeclineIds, takeOpenOffer } from '../../ui/OfferCall';
 import { VisitItem } from '../care/SpecialistScreens';
+import { CandidateNotice, useSpecialistPending } from '../../ui/CandidateNotice';
 
 const WHEN: Record<string, string> = { AGORA: 'Agora', HOJE: 'Hoje', PROXIMOS_DIAS: 'Próximos dias', AGENDAR: 'Data agendada' };
 
@@ -82,6 +83,9 @@ export function SpecialistPage() {
 
 function SpecialistArea() {
   const summary = useApi<any>('/api/care/specialist/summary');
+  // Candidata antes da validação documental: orientação da etapa pendente (ofertas seguem bloqueadas no servidor).
+  const stage = useSpecialistPending();
+  const candidate = !!stage && ['CADASTRO_INCOMPLETO', 'CORRECAO_SOLICITADA', 'EM_ANALISE', 'REPROVADO'].includes(stage.state);
   // Ofertas e agenda se atualizam sozinhas (PAC-03 p. 6): ao voltar ao app, recuperar o foco ou reconectar, e a cada 4 s.
   const offers = useLiveApi<any>(summary.data?.eligible ? '/api/care/specialist/offers' : null, 4000);
   const act = useSubmit<any>();
@@ -128,7 +132,7 @@ function SpecialistArea() {
     <SpecialistAlertsSection />
     <section id="ofertas" className="mt">
       <p className="small muted">{s.note}</p>
-      {!s.eligible ? (
+      {!s.eligible ? (candidate ? <CandidateNotice /> :
         <div className="caution mt">{s.credentialing === 'INAPTO'
           ? 'O credenciamento final não foi aprovado. Fale com a Central ONEMA para entender os próximos passos.'
           : <>Seu perfil ainda não recebe ofertas. Conclua a Jornada de Integração na <Link to="/academy">ONEMA Academy</Link>; depois, o credenciamento faz a decisão final e as ofertas são liberadas.</>}</div>

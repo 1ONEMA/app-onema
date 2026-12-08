@@ -1,0 +1,268 @@
+{
+ "package": "Campanhas ONEMA V5.8.1",
+ "contentVersion": "V5.8.1",
+ "audioVersion": "V5.8",
+ "source": {
+  "file": "campanhas_controle.json",
+  "sha256": "46e2abab65868348cfb53df3e5a7e4e4b76cedf980af9082fa9ca968225602df"
+ },
+ "reviewState": {
+  "finalListening": "pending",
+  "appHomologation": "pending",
+  "publicationAuthorization": false
+ },
+ "campaigns": [
+  {
+   "month": 1,
+   "slug": "01_janeiro",
+   "name": "Janeiro",
+   "theme": "Janeiro Branco",
+   "cause": "Saúde mental",
+   "title": "O nome que faltava na agenda",
+   "hook": "Quem cuida de tanta coisa também precisa encontrar espaço para ser cuidado.",
+   "cta": "Organizar uma conversa sobre meu cuidado",
+   "alert": "Sofrimento persistente, mudanças no sono ou dificuldade para manter a rotina merecem acolhimento e avaliação.",
+   "reference": {
+    "label": "Saúde mental no SUS",
+    "url": "https://www.gov.br/saude/pt-br/composicao/saes/desmad/raps/caps"
+   },
+   "durationSeconds": 74.784,
+   "closing": "ONEMA SAÚDE.... ONEMA PRIME.",
+   "transcript": "Helena: Pode falar. Eu tô te ouvindo.\n\nPaulo, irmão de Helena: Você tá mesmo? Eu perguntei como você tá... e você começou a falar dos remédios da mãe.\n\nHelena: Ah... é que eu preciso buscar a receita, depois passar no mercado...\n\nPaulo, irmão de Helena: Helena. E você?\n\nHelena: Eu não sei. Faz tempo que ninguém pergunta e espera a resposta.\n\nPaulo, irmão de Helena: Eu tenho tempo. Pode falar.\n\nHelena: Eu tô cansada, Paulo. Deito e não durmo. Acordo já devendo alguma coisa pra alguém. E fico com vergonha de dizer que não tô dando conta.\n\nPaulo, irmão de Helena: Você não precisa ter vergonha de mim.\n\nHelena: Eu sei. Só não queria te preocupar.\n\nPaulo, irmão de Helena: Eu prefiro saber. Isso tá atrapalhando seus dias, né? Vamos procurar alguém na unidade de saúde? Eu vou junto, se você quiser.\n\nHelena: Vai. Mas deixa eu tentar falar primeiro.\n\nPaulo, irmão de Helena: Claro. A conversa é sua.\n\nHelena: Me empresta essa caneta?\n\nPaulo, irmão de Helena: Pra anotar mais uma tarefa?\n\nHelena: Não. Pra escrever o meu nome aqui. Eu também preciso de um horário.\n\nPaulo, irmão de Helena: Eu guardo esse horário com você.\n\nEncerramento: ONEMA SAÚDE.... ONEMA PRIME.",
+   "audioSha256": "63e9ac3b22f023f2b97570a377878005a6ff535904a233d229a2c711d9132307",
+   "imageSha256": "3b2a3069c02f6a7fefb4330ad9c7c30b7141da1aa6f7d8d063935bf733ef4d6a",
+   "srtSha256": "788ad1dec71c0876ab0702d24b267f418ccaa70849c035aeb358c8455f2251bb"
+  },
+  {
+   "month": 2,
+   "slug": "02_fevereiro",
+   "name": "Fevereiro",
+   "theme": "Fevereiro Roxo",
+   "cause": "Memória e cuidado cognitivo",
+   "title": "O rádio da oficina",
+   "hook": "Perceber uma mudança pode ser o começo de uma conversa respeitosa.",
+   "cta": "Preparar minhas dúvidas sobre memória",
+   "alert": "Esquecimentos frequentes, progressivos ou que atrapalham atividades do dia a dia precisam de avaliação.",
+   "reference": {
+    "label": "Memória e cuidado da pessoa idosa",
+    "url": "https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/s/saude-da-pessoa-idosa/faq/faq"
+   },
+   "durationSeconds": 73.632,
+   "closing": "ONEMA SAÚDE.... ONEMA PRIME.",
+   "transcript": "Bia, filha de Antônio: Pai... essa é a conta que você tava procurando?\n\nAntônio: Era essa mesmo. Eu tinha certeza que já tinha pago.\n\nBia, filha de Antônio: Quer conferir comigo?\n\nAntônio: Você vai achar que eu não posso mais cuidar de nada.\n\nBia, filha de Antônio: Não é isso que eu tô pensando.\n\nAntônio: Outro dia eu errei o caminho daquela loja. Eu conheço aquele lugar há trinta anos, Bia.\n\nBia, filha de Antônio: Deve ter dado um medo...\n\nAntônio: Eu fiquei com medo. E não contei pra ninguém.\n\nBia, filha de Antônio: Obrigada por me contar agora. Vamos levar esses exemplos pra equipe de saúde?\n\nAntônio: E se for aquela doença?\n\nBia, filha de Antônio: Nem todo esquecimento é demência. Mas tá se repetindo e atrapalhando suas coisas. A gente precisa entender, sem adivinhar.\n\nAntônio: Na consulta eu quero falar. Não quero que falem por mim.\n\nBia, filha de Antônio: Combinado. Eu só ajudo se você pedir. Podemos levar também a lista dos seus remédios.\n\nAntônio: Pode ser. Agora abaixa um pouquinho o rádio.\n\nBia, filha de Antônio: Você quer que eu desligue o rádio?\n\nAntônio: Não precisa desligar. Eu só... queria conversar mais um pouco.\n\nEncerramento: ONEMA SAÚDE.... ONEMA PRIME.",
+   "audioSha256": "dcc275642aa7a6db763d7e781822f567cb16b1e90ecbf172c47cb7407d0ecf16",
+   "imageSha256": "8e46530b62e57418e68507f35da6fdc671738334ef6a5dadc01214301d4f28ec",
+   "srtSha256": "d2e7ff5e068e3b2f763c2e41c3588e42a9cdf1083da0180ccdf9ff1268742361"
+  },
+  {
+   "month": 3,
+   "slug": "03_marco",
+   "name": "Março",
+   "theme": "Março Lilás",
+   "cause": "Prevenção do câncer do colo do útero",
+   "title": "Um horário para Lúcia",
+   "hook": "Há cuidados que merecem um lugar na sua agenda, mesmo quando nada dói.",
+   "cta": "Rever meu acompanhamento preventivo",
+   "alert": "A ausência de sintomas não substitui o rastreamento indicado. Sangramento fora do esperado ou após relações precisa de avaliação.",
+   "reference": {
+    "label": "INCA • Detecção precoce do câncer do colo do útero",
+    "url": "https://www.gov.br/inca/pt-br/assuntos/gestor-e-profissional-de-saude/controle-do-cancer-do-colo-do-utero/acoes/deteccao-precoce"
+   },
+   "durationSeconds": 81.12,
+   "closing": "ONEMA SAÚDE.... ONEMA PRIME.",
+   "transcript": "Lúcia: Eu quase não vim.\n\nEnfermeiro Daniel: O que tornou difícil chegar até aqui, Lúcia?\n\nLúcia: Trabalho, casa... sempre alguém precisando de alguma coisa. Quando vi, já tinha passado tanto tempo que fiquei com vergonha.\n\nEnfermeiro Daniel: Você não precisa se desculpar. Vamos olhar pro que você precisa agora.\n\nLúcia: Eu nem lembro do meu último preventivo. E, como não sinto dor... fui deixando.\n\nEnfermeiro Daniel: Não sentir dor não substitui o acompanhamento. Você trouxe algum exame anterior?\n\nLúcia: Trouxe esses. Estavam dobrados no fundo da mochila.\n\nEnfermeiro Daniel: A gente confere seu histórico e vê qual rastreamento do colo do útero tá indicado, qual exame e quando repetir.\n\nLúcia: Eu posso perguntar como é feito antes?\n\nEnfermeiro Daniel: Pode, sim. E podemos conferir a vacinação contra o HPV, conforme a indicação pra você.\n\nLúcia: Se aparecer um sangramento diferente, eu espero o exame?\n\nEnfermeiro Daniel: Não. Sangramento fora do esperado, inclusive depois de uma relação, precisa de avaliação. Não espere a próxima campanha.\n\nLúcia: Tá. E como eu recebo o resultado?\n\nEnfermeiro Daniel: Vamos combinar isso e o retorno antes de você sair.\n\nLúcia: Hoje eu não vou deixar esse papel esquecido na mochila.\n\nEncerramento: ONEMA SAÚDE.... ONEMA PRIME.",
+   "audioSha256": "0cbbc9ace5b325b365ebccdb528f69f2bd787bc7fb91a232600c8b38910dc317",
+   "imageSha256": "9f465da8533514698866868583666699bfedc92d5ecbcfa6879cea84300fc1d6",
+   "srtSha256": "85fbbdb008f830b8f8402f33d247d56d59cdb9019d0839ba2fac37ee984d1e8a"
+  },
+  {
+   "month": 4,
+   "slug": "04_abril",
+   "name": "Abril",
+   "theme": "Abril • Cuidado com a pressão",
+   "cause": "Prevenção e acompanhamento da hipertensão",
+   "title": "A receita de domingo",
+   "hook": "Sentir-se bem também pode ser uma oportunidade de conferir como está sua saúde.",
+   "cta": "Organizar o acompanhamento da pressão",
+   "alert": "A pressão alta frequentemente não provoca sintomas. Não ajuste medicamentos por conta própria.",
+   "reference": {
+    "label": "Ministério da Saúde • Hipertensão",
+    "url": "https://linhasdecuidado.saude.gov.br/portal/hipertensao-arterial-sistemica-(HAS)-no-adulto/sou-paciente"
+   },
+   "durationSeconds": 83.04,
+   "closing": "ONEMA SAÚDE.... ONEMA PRIME.",
+   "transcript": "Ana, filha de Jorge: Pai, você trouxe os registros da pressão?\n\nJorge: Trouxe. Mas prova esse molho primeiro.\n\nAna, filha de Jorge: Eu provo. Depois você me conta da consulta?\n\nJorge: A pressão tava alta e eu não sentia nada. Achei que aquele aparelho tava errado.\n\nAna, filha de Jorge: Conseguiu perguntar isso?\n\nJorge: Consegui. Mediram de novo, do jeito certo. Me explicaram que a pressão alta muitas vezes não dá sintoma. E pode prejudicar coração, cérebro, rins...\n\nAna, filha de Jorge: E os remédios?\n\nJorge: Levei a receita. Eu tinha parado uns dias porque tava me sentindo bem.\n\nAna, filha de Jorge: Fico aliviada de você ter contado.\n\nJorge: Agora vou seguir a prescrição e levar as próximas medidas. Não vou mudar dose sozinho.\n\nAna, filha de Jorge: Vamos deixar a data do retorno aqui, perto da lista de compras?\n\nJorge: Vamos. E anota uma coisa que me falaram: dor no peito, falta de ar importante, fala ou força mudando de repente... é emergência.\n\nAna, filha de Jorge: Samu, cento e noventa e dois. Não é pra esperar uma consulta marcada.\n\nJorge: Isso. Agora prova o molho.\n\nAna, filha de Jorge: Tá bom, pai.\n\nJorge: Ainda bem. Quero fazer esse almoço muitas outras vezes.\n\nEncerramento: ONEMA SAÚDE.... ONEMA PRIME.",
+   "audioSha256": "e044ff1e662f0e7ebafe6c22363d25702b2861a4a6b818d451fb61861ba9170a",
+   "imageSha256": "3cd76f33a86a4bd38a91564ed7f56206d70d009d751a2bd270a861c598d6fd79",
+   "srtSha256": "061d735c57828fa724dcd43fe2f183bfe6e7a28c72e5354ddaa5b31f0ae4aa51"
+  },
+  {
+   "month": 5,
+   "slug": "05_maio",
+   "name": "Maio",
+   "theme": "Maio • Vida sem tabaco",
+   "cause": "Apoio à cessação do tabagismo",
+   "title": "O primeiro ensaio",
+   "hook": "Uma nova tentativa pode começar com apoio, mesmo depois de outras que não deram certo.",
+   "cta": "Preparar uma conversa para parar de fumar",
+   "alert": "A dependência de nicotina tem tratamento. Tentativas anteriores ajudam a construir um plano de cuidado.",
+   "reference": {
+    "label": "Ministério da Saúde • Tabagismo",
+    "url": "https://linhasdecuidado.saude.gov.br/portal/tabagismo/sou-paciente/"
+   },
+   "durationSeconds": 74.4,
+   "closing": "ONEMA SAÚDE.... ONEMA PRIME.",
+   "transcript": "Luís, amigo de Marta: Você vem no próximo ensaio?\n\nMarta: Quero vir. Só tô meio... deixa pra lá.\n\nLuís, amigo de Marta: Aconteceu alguma coisa?\n\nMarta: Eu queria parar de fumar. De novo. Até tenho vergonha de falar isso.\n\nLuís, amigo de Marta: De mim você não precisa esconder.\n\nMarta: Já ouvi tanto que é só ter força de vontade... Quando eu volto a fumar, parece que falhei com todo mundo.\n\nLuís, amigo de Marta: Você tá tentando cuidar da sua saúde. Isso merece ajuda, Marta. Não bronca.\n\nMarta: Mas e se eu tentar outra vez e não conseguir?\n\nLuís, amigo de Marta: A dependência de nicotina tem tratamento. A unidade de saúde pode ajudar a montar um plano, acompanhar e avaliar medicamento quando indicado.\n\nMarta: Eu posso chegar lá e dizer só isso? Que eu quero ajuda?\n\nLuís, amigo de Marta: Pode começar por aí. Quer companhia pra procurar atendimento?\n\nMarta: Quero. E não me pergunta todo dia se eu consegui, tá? Me pergunta se eu preciso de alguma coisa.\n\nLuís, amigo de Marta: Fechado. E agora... precisa de alguma coisa?\n\nMarta: Que você me guarde um lugar no próximo ensaio.\n\nLuís, amigo de Marta: Do meu lado?\n\nMarta: Do seu lado.\n\nEncerramento: ONEMA SAÚDE.... ONEMA PRIME.",
+   "audioSha256": "bc804af689387baa42d2a6a31b652e6c3bd14a5ac2d88952fa3fc00a45ed1b0f",
+   "imageSha256": "4fbdcad735fefb6f9ee37407905589bc2a12bca6d1552bd336422db47df93981",
+   "srtSha256": "015576449ac789c0250f0a6586039a80c397a62af69845b91b88139e6c05b715"
+  },
+  {
+   "month": 6,
+   "slug": "06_junho",
+   "name": "Junho",
+   "theme": "Junho • Prevenção de quedas",
+   "cause": "Segurança e autonomia da pessoa idosa",
+   "title": "A dona da chave",
+   "hook": "Cuidar da segurança pode ajudar a preservar os caminhos que você quer continuar percorrendo.",
+   "cta": "Rever a segurança dos cuidados em casa",
+   "alert": "Quedas, tropeços e medo de cair merecem atenção. Avaliar ambiente, equilíbrio e medicamentos ajuda a planejar o cuidado.",
+   "reference": {
+    "label": "Ministério da Saúde • Prevenção de quedas",
+    "url": "https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/s/saude-da-pessoa-idosa/prevencao-de-quedas/prevencao-de-quedas"
+   },
+   "durationSeconds": 69.768,
+   "closing": "ONEMA SAÚDE.... ONEMA PRIME.",
+   "transcript": "Pedro, neto de Rosa: Vó, você não foi comprar pão hoje?\n\nDona Rosa: Não precisava.\n\nPedro, neto de Rosa: Tem certeza? A sacola tá aqui desde cedo.\n\nDona Rosa: Pedro... eu quase caí de novo no corredor.\n\nPedro, neto de Rosa: Você se machucou?\n\nDona Rosa: Não me machuquei. Me segurei na parede. Mas agora dá um medo de sair...\n\nPedro, neto de Rosa: Me mostra onde foi?\n\nDona Rosa: Aqui, no tapete. E às vezes eu levanto e tudo roda um pouquinho.\n\nPedro, neto de Rosa: Vamos procurar avaliação. Conta da tontura e das quase quedas também. A equipe pode conferir seus remédios e como você tá caminhando.\n\nDona Rosa: Você não vai querer me deixar presa em casa?\n\nPedro, neto de Rosa: Eu quero que você possa sair com mais segurança. Podemos melhorar essa luz e tirar os obstáculos, se você concordar.\n\nDona Rosa: Concordo. Só não mexe nos meus remédios por conta própria.\n\nPedro, neto de Rosa: Nem eu nem você. Isso fica pra equipe orientar.\n\nDona Rosa: E minha chave?\n\nPedro, neto de Rosa: Tá no seu bolso, vó.\n\nDona Rosa: Então pega a sua blusa. Hoje eu quero companhia pra comprar o pão.\n\nEncerramento: ONEMA SAÚDE.... ONEMA PRIME.",
+   "audioSha256": "47cc84965b177c424be6c5ae20d02909bde76d39c6b4371ee99134dd2c9d8762",
+   "imageSha256": "5545df65197a2803799700147e1cede34694bd63eb34d22f0feeecbbc9bb51f4",
+   "srtSha256": "0f8cc64f0e850adf57334d4b8bd29072541dacf06c84683f82c8c63cab5bcaa7"
+  },
+  {
+   "month": 7,
+   "slug": "07_julho",
+   "name": "Julho",
+   "theme": "Julho Amarelo",
+   "cause": "Prevenção e cuidado das hepatites virais",
+   "title": "A mala que ficou aberta",
+   "hook": "Alguns cuidados importantes começam antes de qualquer sinal de doença.",
+   "cta": "Organizar vacinação e dúvidas sobre hepatites",
+   "alert": "Hepatites podem evoluir sem sintomas. Há vacina contra hepatite B; não há vacina contra hepatite C.",
+   "reference": {
+    "label": "Ministério da Saúde • Hepatites virais",
+    "url": "https://www.gov.br/saude/pt-br/campanhas-da-saude/2026/hepatites-virais"
+   },
+   "durationSeconds": 83.592,
+   "closing": "ONEMA SAÚDE.... ONEMA PRIME.",
+   "transcript": "Carlos: Você consegue entender essa carteira de vacinação? Eu olho e não sei o que tá faltando.\n\nEnfermeira Renata: Vamos conferir juntos. O senhor vai viajar?\n\nCarlos: Vou conhecer minha neta. Até comprei um brinquedo... mas fiquei pensando que eu cuido da mala melhor do que cuido de mim.\n\nEnfermeira Renata: O que tá preocupando o senhor?\n\nCarlos: Hepatite. Nunca fiz teste. Se eu não sinto nada, precisa?\n\nEnfermeira Renata: Algumas hepatites podem evoluir sem sintomas. Vamos conversar sobre sua história e ver a testagem pra hepatites B e C.\n\nCarlos: E vacina, tem pras duas?\n\nEnfermeira Renata: Pra hepatite B, sim. Vamos conferir a sua. Pra hepatite C, não existe vacina.\n\nCarlos: Eu compartilho alicate em casa. Isso também entra nessa conversa?\n\nEnfermeira Renata: Entra. Não compartilhe objetos que possam ter contato com sangue, como alicates e lâminas.\n\nCarlos: E se algum teste vier reagente?\n\nEnfermeira Renata: A gente orienta a confirmação e organiza o acompanhamento. Antes de ir, vamos combinar como o senhor recebe os resultados.\n\nCarlos: Obrigado. Quero levar essa orientação comigo.\n\nEnfermeira Renata: Junto do brinquedo da sua neta?\n\nCarlos: Pois é. Eu tenho muita coisa pra viver com ela ainda.\n\nEncerramento: ONEMA SAÚDE.... ONEMA PRIME.",
+   "audioSha256": "5c875d2e5b81283051b3041c7abea169cfaed7c050ee5d6322643102de142866",
+   "imageSha256": "0564ae031cff92c328bc5f45fa4943e77759d2103d8f832830258a3607c3d641",
+   "srtSha256": "69faa3c7b7cfe2816f5b9fab2009649675232cc423b3a059cfce9e0dd2a0c072"
+  },
+  {
+   "month": 8,
+   "slug": "08_agosto",
+   "name": "Agosto",
+   "theme": "Agosto Dourado",
+   "cause": "Apoio à amamentação e à família",
+   "title": "A cadeira perto da janela",
+   "hook": "Às vezes, o apoio de que uma mãe precisa começa com alguém disposto a ouvir.",
+   "cta": "Organizar apoio e orientação à amamentação",
+   "alert": "Dor, fissuras e dificuldades na amamentação precisam de apoio profissional. A família merece cuidado sem julgamento.",
+   "reference": {
+    "label": "Ministério da Saúde • Amamentação",
+    "url": "https://www.gov.br/saude/pt-br/campanhas-da-saude/2026/amamentacao"
+   },
+   "durationSeconds": 70.488,
+   "closing": "ONEMA SAÚDE.... ONEMA PRIME.",
+   "transcript": "André, companheiro de Joana: Joana... posso sentar aqui?\n\nJoana: Pode. Só não me fala que é normal e vai passar.\n\nAndré, companheiro de Joana: Tá doendo?\n\nJoana: Tá. Eu fico esperando a próxima mamada com medo. E depois me sinto horrível por sentir medo.\n\nAndré, companheiro de Joana: Você não é uma mãe pior por precisar de ajuda.\n\nJoana: Eu achei que ia saber. Todo mundo fala como se fosse tão simples...\n\nAndré, companheiro de Joana: Vamos procurar orientação. A unidade de saúde ou o banco de leite humano pode ajudar com a dor e com a mamada.\n\nJoana: E se eu não conseguir amamentar?\n\nAndré, companheiro de Joana: A equipe vai avaliar você e o bebê e orientar um plano seguro de alimentação. Você merece cuidado em qualquer situação.\n\nJoana: Eu queria conseguir perguntar sem chorar.\n\nAndré, companheiro de Joana: Pode perguntar chorando. Eu fico com você, se quiser.\n\nJoana: Quero. Mas agora... você pode fazer alguma coisa pra eu comer?\n\nAndré, companheiro de Joana: Posso. E cuido da casa enquanto você come.\n\nJoana: Obrigada por perguntar o que eu precisava.\n\nAndré, companheiro de Joana: Não precisa dar conta de tudo sozinha, Joana.\n\nEncerramento: ONEMA SAÚDE.... ONEMA PRIME.",
+   "audioSha256": "36172ef360afcfb595c3fbe886611d661b93b6c484acf5d19c43dca671106574",
+   "imageSha256": "b478ae0065cc89682add4976c19e330277e661c4164418fc0d1dafea8f72945d",
+   "srtSha256": "7f8f824e33c6b5307be17daaa19d3c7e82310b40888cb6f717c75433a8d44af4"
+  },
+  {
+   "month": 9,
+   "slug": "09_setembro",
+   "name": "Setembro",
+   "theme": "Setembro Amarelo",
+   "cause": "Acolhimento e prevenção do suicídio",
+   "title": "Uma mensagem respondida",
+   "hook": "Você pode pedir ajuda mesmo antes de encontrar todas as palavras.",
+   "cta": "Encontrar apoio e conversar",
+   "alert": "Este episódio aborda sofrimento emocional. Em risco imediato, procure emergência. Apoio e orientação de segurança ficam fora de qualquer assinatura.",
+   "reference": {
+    "label": "Ministério da Saúde • Prevenção do suicídio",
+    "url": "https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/s/suicidio-prevencao"
+   },
+   "durationSeconds": 95.376,
+   "closing": "ONEMA SAÚDE.... ONEMA PRIME.",
+   "transcript": "Rafael: Marcelo? Posso entrar?\n\nMarcelo: Pode. Desculpa não responder suas mensagens.\n\nRafael: Eu senti sua falta. Posso sentar?\n\nMarcelo: Pode. Eu... não tenho conseguido fazer quase nada.\n\nRafael: Quer me contar como estão seus dias?\n\nMarcelo: Eu acordo e parece que nada vai mudar. Aí finjo que tô ocupado. É mais fácil do que explicar.\n\nRafael: Você não precisa fingir comigo.\n\nMarcelo: Tenho medo de você achar exagero.\n\nRafael: Eu levo o que você tá sentindo a sério. Você tem pensado em se machucar ou em tirar a própria vida?\n\nMarcelo: Não agora. Mas eu tô sem esperança. E não quero continuar guardando isso.\n\nRafael: Obrigado por me contar. Vamos procurar atendimento? Eu posso ir com você.\n\nMarcelo: E se eu piorar antes?\n\nRafael: Se você não conseguir se manter em segurança, a gente procura uma emergência ou liga pro Samu, cento e noventa e dois. Eu fico com você até chegar ajuda.\n\nMarcelo: E pra conversar quando eu precisar?\n\nRafael: O CVV atende no cento e oitenta e oito, de graça, dia e noite. É apoio emocional; não substitui emergência. E vamos organizar seu acompanhamento com a equipe.\n\nMarcelo: Você pode ficar aqui mais um pouco?\n\nRafael: Posso.\n\nMarcelo: Ainda não sei falar tudo.\n\nRafael: Não precisa falar tudo de uma vez. Eu tô aqui.\n\nEncerramento: ONEMA SAÚDE.... ONEMA PRIME.",
+   "audioSha256": "bbb45218b8e8cd481630cfee2751735fc1836c5cab61ed9c7e2bcfb31bde85ab",
+   "imageSha256": "a40964531be184b315816c3eb769a3aaf9df8a49d51696a1ffe32186d9db8396",
+   "srtSha256": "4715c7c367c8beb1b89b68b54870de98cac8bc0ddb73ae0cb091d27eb6f92e19"
+  },
+  {
+   "month": 10,
+   "slug": "10_outubro",
+   "name": "Outubro",
+   "theme": "Outubro Rosa",
+   "cause": "Detecção precoce do câncer de mama",
+   "title": "O vestido ainda sem bainha",
+   "hook": "O medo pode acompanhar o primeiro passo. Você pode pedir apoio para dar esse passo.",
+   "cta": "Rever meu acompanhamento das mamas",
+   "alert": "Um caroço novo ou mudanças na mama precisam de avaliação, mesmo com exame recente. Não espere outubro.",
+   "reference": {
+    "label": "INCA • Câncer de mama",
+    "url": "https://www.gov.br/inca/pt-br/assuntos/cancer/tipos/mama/versao-para-profissionais-de-saude"
+   },
+   "durationSeconds": 70.656,
+   "closing": "ONEMA SAÚDE.... ONEMA PRIME.",
+   "transcript": "Clara, afilhada de Teresa: A bainha ficou pronta, tia?\n\nTeresa: Ainda não. Olha só pra isso, Clara. Eu arrumo tempo pro seu vestido, mas não consigo marcar uma conversa sobre a mamografia.\n\nClara, afilhada de Teresa: Tá difícil por quê?\n\nTeresa: Medo. Não é esquecimento. É medo mesmo.\n\nClara, afilhada de Teresa: Quer que eu vá com você?\n\nTeresa: Você não vai dizer que com certeza não é nada?\n\nClara, afilhada de Teresa: Eu não tenho como saber. Mas você não precisa enfrentar essa dúvida sozinha.\n\nTeresa: Eu também queria perguntar sobre uma mudança que percebi na mama.\n\nClara, afilhada de Teresa: Então procura avaliação sem esperar outubro ou o próximo exame. Mudança nova precisa ser avaliada, mesmo com um exame recente.\n\nTeresa: Vou levar os exames antigos e contar o que notei. E perguntar como acompanho o resultado.\n\nClara, afilhada de Teresa: Isso. A equipe também pode explicar qual rastreamento tá indicado pra sua situação e os benefícios e limites dos exames.\n\nTeresa: Pode sentar aqui enquanto eu marco?\n\nClara, afilhada de Teresa: Posso. O vestido espera.\n\nTeresa: Não. A gente termina a bainha depois. Hoje eu quero cuidar desse outro compromisso também.\n\nEncerramento: ONEMA SAÚDE.... ONEMA PRIME.",
+   "audioSha256": "aadf53da9b750c36f80885dc4cc958b06f232d1ea0c222e000a31d5e776949bb",
+   "imageSha256": "f0f3d920bd3ea535a449851c7b824cd7c1fe2e3a5a889ad81f603c7fd30c1463",
+   "srtSha256": "3802a5f87cf42e1301c62f66d79d7dc612d5129d3e849e278fe7e09a8b593557"
+  },
+  {
+   "month": 11,
+   "slug": "11_novembro",
+   "name": "Novembro",
+   "theme": "Novembro Azul",
+   "cause": "Saúde integral do homem",
+   "title": "A conversa na garagem",
+   "hook": "Você não precisa esperar a preocupação ficar maior para falar sobre ela.",
+   "cta": "Preparar uma conversa sobre minha saúde",
+   "alert": "Sintomas urinários novos merecem avaliação. Exames de próstata em pessoas sem sintomas exigem decisão informada.",
+   "reference": {
+    "label": "INCA • Câncer de próstata",
+    "url": "https://www.gov.br/inca/pt-br/assuntos/cancer/tipos/prostata/versao-para-populacao"
+   },
+   "durationSeconds": 101.952,
+   "closing": "ONEMA SAÚDE.... ONEMA PRIME.",
+   "transcript": "Caio, filho: Pai, me passa essa chave? A menor.\n\nRoberto, pai: Essa aqui, filho?\n\nCaio, filho: Essa mesmo. Você tá quieto hoje, pai.\n\nRoberto, pai: Tô só pensando.\n\nCaio, filho: Quer falar?\n\nRoberto, pai: É meio... chato. Faz uns dias que tá difícil pra urinar.\n\nCaio, filho: Você já conseguiu conversar com alguém da saúde?\n\nRoberto, pai: Não. Fico pensando no que pode ser. Aí vou adiando.\n\nCaio, filho: Eu entendo seu medo. Mas a gente não vai descobrir aqui, na garagem. Vamos procurar avaliação?\n\nRoberto, pai: E se eu só estiver fazendo um drama?\n\nCaio, filho: Dificuldade pra urinar merece avaliação, pai. Não significa, sozinha, que seja câncer. Mas precisa entender a causa.\n\nRoberto, pai: Eu queria entrar sozinho na consulta.\n\nCaio, filho: Claro. Eu te acompanho até lá, se você quiser. O que você contar depois é escolha sua.\n\nRoberto, pai: E esses exames de próstata que todo mundo manda fazer em novembro?\n\nCaio, filho: Conversa com a equipe sobre benefícios e riscos. Não é sair pedindo pra todo homem sem sintomas. No seu caso tem um sintoma pra avaliar.\n\nRoberto, pai: Tá. Me ajuda a marcar? Quero aproveitar e falar da pressão e das vacinas também.\n\nCaio, filho: Ajudo. Pega seu telefone.\n\nRoberto, pai: Caio... obrigado por não fazer piada.\n\nCaio, filho: Você é meu pai. Eu quero poder conversar com você.\n\nRoberto, pai: Eu também, filho. Eu também.\n\nEncerramento: ONEMA SAÚDE.... ONEMA PRIME.",
+   "audioSha256": "9880c24c7a002d3016e87c78c7062dabf0fdc6d7e3018c9866364192a6b694d2",
+   "imageSha256": "2b6c0d4cb60793e6159b3bc82cd4f4b1dc4061ed34e8850676c1d946c606b4c7",
+   "srtSha256": "de782ce9aa08643966491e9614f003b6984b2c7363189462e8f8c5d8ada781be"
+  },
+  {
+   "month": 12,
+   "slug": "12_dezembro",
+   "name": "Dezembro",
+   "theme": "Dezembro Vermelho",
+   "cause": "Prevenção do HIV e de outras ISTs",
+   "title": "O próximo capítulo",
+   "hook": "Uma conversa sobre proteção também pode ser uma forma de demonstrar carinho.",
+   "cta": "Organizar minhas dúvidas sobre prevenção",
+   "alert": "Possível exposição ao HIV exige avaliação imediata para PEP, o quanto antes e até 72 horas. Não espere retorno pelo App.",
+   "reference": {
+    "label": "Ministério da Saúde • PEP",
+    "url": "https://www.gov.br/saude/pt-br/assuntos/saude-de-a-a-z/a/aids-hiv/pep"
+   },
+   "durationSeconds": 105.84,
+   "closing": "ONEMA SAÚDE.... ONEMA PRIME.",
+   "transcript": "Vera: Miguel... antes de guardar os ingressos, posso falar uma coisa?\n\nMiguel: Pode. O que foi?\n\nVera: É sobre a gente. Sobre se cuidar... proteção, testes. Eu ensaiei isso um monte de vezes.\n\nMiguel: E eu esperando coragem pra puxar o mesmo assunto.\n\nVera: Sério? Achei que você ia pensar que eu tava desconfiando de você.\n\nMiguel: Eu tô ouvindo alguém que quer cuidar da gente.\n\nVera: Faz tanto tempo que eu não converso sobre isso. Parece que, na nossa idade, ninguém lembra que a gente namora.\n\nMiguel: Mas a gente namora. E pode procurar orientação com privacidade, cada um com a sua equipe.\n\nVera: Quero perguntar sobre preservativo, vacina, teste pra HIV e outras infecções. Eu nem sei quando repetir um teste.\n\nMiguel: Vamos perguntar. Um negativo logo depois de uma exposição pode não detectar uma infecção recente.\n\nVera: E se acontecer uma possível exposição ao HIV? Espera o teste?\n\nMiguel: Vai direto ao serviço de saúde, sem esperar. É urgente avaliar a profilaxia pós-exposição, a PEP. Ela deve começar o quanto antes, no máximo em setenta e duas horas.\n\nVera: Então é pra buscar atendimento mesmo sem sintomas. E não esperar resposta pelo aplicativo.\n\nMiguel: Isso. Procura o serviço de saúde.\n\nVera: Eu fiquei com tanta vergonha de começar essa conversa...\n\nMiguel: Pode falar comigo, Vera. E você só compartilha o que quiser.\n\nVera: Tá. Agora guarda seu ingresso. Eu quero você do meu lado naquela plateia.\n\nMiguel: Eu também quero estar do seu lado.\n\nEncerramento: ONEMA SAÚDE.... ONEMA PRIME.",
+   "audioSha256": "1023b0fa51b58233c5f8122c778ea7e2e197b3285aceea998bca624bf785de6d",
+   "imageSha256": "361819b5590487668cb20e71950bf6d7f37f690ac726acae600ee33dd12c6611",
+   "srtSha256": "282997d62aed34b6d2ffb7101242d2c8784bc2578bf9c4b89bc1d824496aa59d"
+  }
+ ]
+}

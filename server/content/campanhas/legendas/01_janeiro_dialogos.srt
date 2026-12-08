@@ -1,0 +1,67 @@
+1
+00:00:02,100 --> 00:00:04,467
+Helena: Pode falar. Eu tô te ouvindo.
+
+2
+00:00:04,677 --> 00:00:11,056
+Paulo, irmão de Helena: Você tá mesmo? Eu perguntei como você tá... e você começou a falar dos remédios da mãe.
+
+3
+00:00:11,496 --> 00:00:15,344
+Helena: Ah... é que eu preciso buscar a receita, depois passar no mercado...
+
+4
+00:00:15,784 --> 00:00:18,225
+Paulo, irmão de Helena: Helena. E você?
+
+5
+00:00:18,605 --> 00:00:22,753
+Helena: Eu não sei. Faz tempo que ninguém pergunta e espera a resposta.
+
+6
+00:00:22,963 --> 00:00:25,928
+Paulo, irmão de Helena: Eu tenho tempo. Pode falar.
+
+7
+00:00:26,248 --> 00:00:34,857
+Helena: Eu tô cansada, Paulo. Deito e não durmo. Acordo já devendo alguma coisa pra alguém. E fico com vergonha de dizer que não tô dando conta.
+
+8
+00:00:35,107 --> 00:00:37,466
+Paulo, irmão de Helena: Você não precisa ter vergonha de mim.
+
+9
+00:00:37,846 --> 00:00:40,615
+Helena: Eu sei. Só não queria te preocupar.
+
+10
+00:00:40,825 --> 00:00:51,525
+Paulo, irmão de Helena: Eu prefiro saber. Isso tá atrapalhando seus dias, né? Vamos procurar alguém na unidade de saúde? Eu vou junto, se você quiser.
+
+11
+00:00:51,845 --> 00:00:54,769
+Helena: Vai. Mas deixa eu tentar falar primeiro.
+
+12
+00:00:55,019 --> 00:00:57,883
+Paulo, irmão de Helena: Claro. A conversa é sua.
+
+13
+00:00:58,263 --> 00:00:59,991
+Helena: Me empresta essa caneta?
+
+14
+00:01:00,201 --> 00:01:02,199
+Paulo, irmão de Helena: Pra anotar mais uma tarefa?
+
+15
+00:01:02,519 --> 00:01:06,970
+Helena: Não. Pra escrever o meu nome aqui. Eu também preciso de um horário.
+
+16
+00:01:07,220 --> 00:01:09,310
+Paulo, irmão de Helena: Eu guardo esse horário com você.
+
+17
+00:01:10,410 --> 00:01:13,653
+Paulo, irmão de Helena: ONEMA SAÚDE.... ONEMA PRIME.

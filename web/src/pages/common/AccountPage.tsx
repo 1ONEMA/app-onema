@@ -5,6 +5,7 @@ import { useSubmit } from '../../lib/hooks';
 import { Alert, Badge, Button, Field, PageHeader, fieldError } from '../../ui/ui';
 import { PasswordField } from '../../ui/PasswordField';
 import { UserPhotoSection } from './UserPhotoSection';
+import { PENDING_IDENT, useSpecialistPending } from '../../ui/CandidateNotice';
 
 export function AccountPage() {
   const { me, status, logout } = useAuth();
@@ -13,6 +14,7 @@ export function AccountPage() {
   const [f, setF] = useState({ current: '', password: '' });
   const [ok, setOk] = useState<string | null>(null);
   const u = me!.user!;
+  const pending = useSpecialistPending();
   async function submit(e: FormEvent) {
     e.preventDefault(); setOk(null);
     const r = await run('POST', '/api/auth/password', f);
@@ -24,7 +26,8 @@ export function AccountPage() {
       <div className="two">
         <section className="surface">
           <h2>Perfis de acesso</h2>
-          <div className="row">{u.roles.map((r) => <Badge key={r} tone="dark">{status?.roleLabels?.[r] ?? r}</Badge>)}</div>
+          <div className="row">{u.roles.map((r) => <Badge key={r} tone={r === 'ESPECIALISTA' && pending ? 'orange' : 'dark'}>{r === 'ESPECIALISTA' && pending ? PENDING_IDENT : status?.roleLabels?.[r] ?? r}</Badge>)}</div>
+          {pending && <p className="small mt">Etapa do credenciamento: <strong>{pending.label}</strong> · <Link to="/especialista/candidatura">Ver minha candidatura</Link></p>}
           {me?.mfa?.required && (
             <p className="mt">Verificação em duas etapas: <strong>{me.mfa.enabled ? 'ativa' : 'não configurada'}</strong>
               {me.mfa.pending && <> — <Link to="/mfa">confirmar agora</Link></>}</p>

@@ -8,6 +8,7 @@ import { CredentialingPage, SupportPage, ReportsPage, PartnerValidationPage } fr
 import { FinancePage, SharesAdminPage, PrimeAdminPage } from './PrimeOps';
 import { UsersPage, AuditPage, BackupsPage } from './System';
 import { CafeAdminPage } from './CafeAdmin';
+import { CampanhasAdminPage } from './Campanhas';
 import { PayoutsPage } from './Payouts';
 import { AdminTelePage } from '../tele/TelePages';
 import { PopsLibraryPage } from '../pops/PopsPages';
@@ -16,12 +17,14 @@ import { useApi } from '../../lib/hooks';
 import { AdminCarteiraPage } from '../carteira/CarteiraPages';
 import { AgendaPacotesPage } from './AgendaPacotes';
 import { dateTime } from '../../lib/format';
+import { ProfileReviewPage } from './ProfileReview';
 
 export const SECTIONS: { to: string; label: string; roles: Role[]; desc: string }[] = [
   { to: 'conteudo', label: 'Conteúdo Academy', roles: ['GESTOR_CONTEUDO', 'AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Versões de curso, aulas, atividades, avaliações e aprovação RT.' },
   { to: 'midia', label: 'Mídia', roles: ['GESTOR_CONTEUDO', 'AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Vídeos, legendas, transcrições e integridade (checksum).' },
   { to: 'certificados', label: 'Certificados', roles: ['GESTOR_CONTEUDO', 'AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Modelo oficial, emitidos e revogação.' },
   { to: 'parceiros', label: 'Validação de parceiros', roles: ['CREDENCIAMENTO', 'AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Novos cadastros e revalidações: prova viva, identidade, COREN, evidências e decisões.' },
+  { to: 'perfis', label: 'Revisão de perfis', roles: ['AVALIADOR_RT', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Contas com perfil de paciente e candidatura de especialista: conferência do RT antes de corrigir.' },
   { to: 'credenciamento', label: 'Credenciamento', roles: ['CREDENCIAMENTO', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Projeção de capacitação e decisão humana.' },
   { to: 'suporte', label: 'Suporte Academy', roles: ['SUPORTE_ACADEMY', 'ADMIN_ACADEMY'], desc: 'Estado técnico do parceiro e chamados.' },
   { to: 'relatorios', label: 'Relatórios Academy', roles: ['ADMIN_ACADEMY', 'AUDITOR', 'AVALIADOR_RT', 'GESTOR_CONTEUDO'], desc: 'Indicadores calculados a partir do banco e onde mais erram nas atividades.' },
@@ -34,6 +37,7 @@ export const SECTIONS: { to: string; label: string; roles: Role[]; desc: string 
   { to: 'repasses', label: 'Repasses e reembolsos', roles: ['FINANCEIRO', 'OPERADOR_CENTRAL', 'ADMIN_PRIME', 'AVALIADOR_RT', 'AUDITOR'], desc: 'Validar atendimentos, autorizar Pix, conferir chaves, reembolsos e contestações.' },
   { to: 'responsaveis', label: 'Verificação de responsáveis', roles: ['OPERADOR_CENTRAL', 'AUDITOR'], desc: 'Verificar autorização antes de liberar acesso.' },
   { to: 'prime', label: 'PRIME', roles: ['ADMIN_PRIME', 'FINANCEIRO', 'AUDITOR'], desc: 'Parâmetros, catálogo, fornecedor, textos e gates.' },
+  { to: 'campanhas', label: 'Campanhas do mês', roles: ['AVALIADOR_RT', 'GESTOR_CONTEUDO', 'ADMIN_ACADEMY', 'ADMIN_PRIME', 'AUDITOR'], desc: 'Campanhas preventivas mensais: prévia dos 12 meses, homologação e liberação do RT.' },
   { to: 'cafe', label: 'Café com a ONEMA', roles: ['GESTOR_CONTEUDO', 'ADMIN_PRIME', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Devocional diário: biblioteca anual e publicações por data.' },
   { to: 'usuarios', label: 'Usuários e perfis', roles: ['ADMIN_ACADEMY', 'ADMIN_PRIME', 'AUDITOR'], desc: 'Contas administrativas, especialistas e elegibilidade.' },
   { to: 'backups', label: 'Backups', roles: ['ADMIN_ACADEMY', 'ADMIN_PRIME'], desc: 'Cópias diárias do banco, backup manual e download.' },
@@ -61,6 +65,7 @@ export function AdminRoutes() {
         <Route path="certificados" element={<CertAdminPage />} />
         <Route path="credenciamento" element={<CredentialingPage />} />
         <Route path="parceiros" element={<PartnerValidationPage />} />
+        <Route path="perfis" element={<ProfileReviewPage />} />
         <Route path="suporte" element={<SupportPage />} />
         <Route path="relatorios" element={<ReportsPage />} />
         <Route path="financeiro" element={<FinancePage />} />
@@ -73,6 +78,7 @@ export function AdminRoutes() {
         <Route path="responsaveis" element={<SharesAdminPage />} />
         <Route path="prime" element={<PrimeAdminPage />} />
         <Route path="cafe" element={<CafeAdminPage />} />
+        <Route path="campanhas" element={<CampanhasAdminPage />} />
         <Route path="usuarios" element={<UsersPage />} />
         <Route path="auditoria" element={<AuditPage />} />
         <Route path="backups" element={<BackupsPage />} />

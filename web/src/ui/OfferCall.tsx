@@ -9,7 +9,8 @@ import './offer-call.css';
  * da especialista Disponível. Mostra só "PACIENTE / Chamando..." (sem nome, endereço ou dado clínico).
  * Aceitar = abrir a oferta em "Ofertas disponíveis" (o aceite real continua no botão do App, validado no servidor).
  * Decline = recusa sem penalidade pela rota existente (fila local se offline). Esc/fundo = só dispensar, não recusa.
- * App fechado / Web Push: fase posterior.
+ * App fechado: Web Push (servidor modules/push/web-push.ts + service worker). Com o app aberto e em foco o SW não mostra a
+ * notificação (exceto Safari/iOS) e só avisa esta tela para consultar as ofertas na hora.
  */
 
 const OFFERS_URL = '/api/care/specialist/offers';
@@ -203,13 +204,17 @@ function OfferCallRunner({ uid }: { uid: string }) {
     const now = () => { window.clearTimeout(t); delay.current = POLL_MS; void tick(); };
     const wake = () => { if (document.visibilityState === 'visible') now(); };
     const fromPage = (e: Event) => { const d = (e as CustomEvent).detail; external.current = !!d; if (d) handle(d); };
+    // Aviso do service worker (Web Push chegou com o app aberto): consulta já, sem esperar o próximo ciclo.
+    const fromSw = (e: MessageEvent) => { if (e.data?.type === 'onema:push' && e.data.kind === 'offer') now(); };
     void tick();
+    navigator.serviceWorker?.addEventListener('message', fromSw);
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', now);
     window.addEventListener(AVAILABILITY_EVENT, now);
     window.addEventListener(OFFERS_EVENT, fromPage);
     return () => {
       stopped = true; ctl?.abort(); window.clearTimeout(t); stopRing();
+      navigator.serviceWorker?.removeEventListener('message', fromSw);
       document.removeEventListener('visibilitychange', wake);
       window.removeEventListener('online', now);
       window.removeEventListener(AVAILABILITY_EVENT, now);
@@ -225,6 +230,14 @@ function OfferCallRunner({ uid }: { uid: string }) {
     window.addEventListener('keydown', unlock, { once: true, capture: true });
     return () => { window.removeEventListener('pointerdown', unlock, true); window.removeEventListener('keydown', unlock, true); };
   }, []);
+
+  // Oferta aberta pelo link (toque na notificação do Web Push ou na chamada): já foi vista, não chama de novo por cima.
+  useEffect(() => {
+    const id = new URLSearchParams(loc.search).get('oferta');
+    if (!id) return;
+    const seen = readSeen(uid);
+    if (!seen[id]) { seen[id] = Date.now(); writeJson('local', seenKey(uid), seen); }
+  }, [loc.search, uid]);
 
   // Retorno após login: se a URL de retorno se perdeu, abre a oferta guardada nesta aba.
   useEffect(() => {

@@ -60,10 +60,12 @@ export function useNav() {
       { to: '/solicitar', label: 'Solicitar cuidado', icon: <IconHeart /> },
       { to: '/especialista', label: 'Área do especialista', icon: <IconNurse /> },
     ];
-    if (isAdmin) mine.push({ to: '/admin', label: 'Gestão', icon: <IconCog /> });
+    // "Gestão" no topo deu lugar ao atalho Painel Gestor (mesmo destino, exibido para todos os perfis de equipe).
     bottom = [{ to: '/', label: 'Início', icon: <IconHome />, end: true }, central, { to: '/admin', label: 'Gestão', icon: <IconCog /> }, { to: '/avisos', label: 'Avisos', icon: <IconBell /> }, { to: '/conta', label: 'Conta', icon: <IconUser /> }];
   }
-  return { top, mine, bottom, profile, showCentral: has(...CENTRAL_ROLES) };
+  // Painel Gestor (Ajustes de navegação e perfis, 08/12/2026): atalho permanente para /admin, só para perfis de equipe
+  // (os mesmos que a rota /admin aceita). Paciente e especialista nunca veem o atalho.
+  return { top, mine, bottom, profile, showCentral: has(...CENTRAL_ROLES), showGestor: isAdmin };
 }
 
 /** Destaque da aba ativa: o item mais específico que cobre a rota atual (ex.: /especialista/agenda → Agenda, não Especialista). */
@@ -124,7 +126,7 @@ function useInstall() {
 
 export function Layout({ children, wide }: { children: ReactNode; wide?: boolean }) {
   const { me, status } = useAuth();
-  const { top, mine, profile, showCentral } = useNav();
+  const { top, mine, profile, showCentral, showGestor } = useNav();
   const primeBadge = usePrimeBadge(profile === 'paciente' ? me?.user?.id : undefined);
   const online = useOnline();
   const loc = useLocation();
@@ -172,6 +174,7 @@ export function Layout({ children, wide }: { children: ReactNode; wide?: boolean
             {top.map((n, i) => <Link key={n.to} to={n.to} className={i === topActive ? 'active' : undefined} aria-current={i === topActive ? 'page' : undefined}>{n.label}</Link>)}
             {mine.map((n) => <NavLink key={n.to} to={n.to} end={n.end}>{n.label}</NavLink>)}
             {showCentral && <NavLink to="/central" className="nav-central"><span className="nav-shield" aria-hidden><IconShield size={16} /></span>Central RT</NavLink>}
+            {showGestor && <NavLink to="/admin" className="nav-central nav-gestor"><span className="nav-shield" aria-hidden><IconCog size={16} /></span>Painel Gestor</NavLink>}
           </nav>
           <div className="top-actions">
             {!install.installed && <button className="btn-install" onClick={onInstall} aria-label="Instalar o app"><IconDownload size={17} /> <span>Instalar</span></button>}
@@ -185,6 +188,11 @@ export function Layout({ children, wide }: { children: ReactNode; wide?: boolean
             ) : <Link to="/entrar" className="btn sm deep">Entrar</Link>}
           </div>
         </div>
+        {showGestor && (
+          <nav className="staff-strip" aria-label="Acesso da gestão">
+            <NavLink to="/admin" className="gestor-flag"><span className="nav-shield" aria-hidden><IconCog size={15} /></span>Painel Gestor</NavLink>
+          </nav>
+        )}
       </div>
       <main id="conteudo" className={`page ${wide ? 'wide' : ''}`} tabIndex={-1}>
         {status && status.environment !== 'production' && (

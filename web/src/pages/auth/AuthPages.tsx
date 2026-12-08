@@ -59,13 +59,20 @@ const safeReturn = (v: string | null) => (v && v.startsWith('/') && !v.startsWit
 
 export function LoginPage() {
   const { me, setMe } = useAuth();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const nav = useNavigate();
   const { run, busy, error } = useSubmit<Me>();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   // "Sou paciente" / "Sou especialista": só orienta o cadastro; o perfil validado vem do servidor após autenticar.
-  const [who, setWho] = useState<'paciente' | 'especialista'>(params.get('perfil') === 'especialista' ? 'especialista' : 'paciente');
+  const [who, setWhoState] = useState<'paciente' | 'especialista'>(params.get('perfil') === 'especialista' ? 'especialista' : 'paciente');
+  // A escolha fica no endereço (?perfil=especialista): recarregar a página mantém o contexto ONEMA ONE.
+  const setWho = (w: 'paciente' | 'especialista') => {
+    setWhoState(w);
+    const next = new URLSearchParams(params);
+    if (w === 'especialista') next.set('perfil', 'especialista'); else next.delete('perfil');
+    setParams(next, { replace: true });
+  };
   if (me?.user && !busy) return <Navigate to={me.mfa?.pending ? '/mfa' : safeReturn(params.get('voltar'))} replace />;
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -97,6 +104,7 @@ export function RegisterPage() {
   const { setMe } = useAuth();
   const nav = useNavigate();
   const [params] = useSearchParams();
+  // Cadastro ONEMA ONE (08/12/2026): a intenção vai ao servidor, que cria somente o perfil de especialista candidata.
   const specialist = params.get('perfil') === 'especialista';
   const { run, busy, error } = useSubmit<Me>();
   const [f, setF] = useState({ name: '', email: '', password: '', confirm: '' });
@@ -107,15 +115,18 @@ export function RegisterPage() {
     setMismatch(false);
     let referralCode: string | undefined;
     try { referralCode = localStorage.getItem('onema.indicacao') ?? undefined; } catch { /* sem armazenamento */ }
-    const r = await run('POST', '/api/auth/register', { name: f.name, email: f.email, password: f.password, ...(referralCode ? { referralCode } : {}) });
+    const r = await run('POST', '/api/auth/register', { name: f.name, email: f.email, password: f.password, profile: specialist ? 'ESPECIALISTA' : 'PACIENTE', ...(referralCode ? { referralCode } : {}) });
     if (r) { try { localStorage.removeItem('onema.indicacao'); } catch { /* sem armazenamento */ } }
     if (r) { setMe(r); nav(specialist ? '/especialista/candidatura' : params.get('voltar') ? safeReturn(params.get('voltar')) : '/minha-onema', { replace: true }); }
   }
   return (
     <AuthLayout title={specialist ? 'Cadastro na rede ONEMA ONE' : 'Criar cadastro de paciente'}>
-      {specialist && <div className="callout small">Crie sua conta com seus dados pessoais. Em seguida, a Central ONEMA valida identidade, COREN e documentos e libera a ONEMA Academy. Só depois disso o perfil passa a receber ofertas.</div>}
+      {specialist && <div className="callout small"><strong>Perfil: Especialista ONEMA ONE.</strong> Esta conta é exclusiva de especialista (não cria cadastro de paciente). Em seguida, você preenche a candidatura e envia os documentos; a Central ONEMA/RT valida identidade, COREN e documentos e libera a ONEMA Academy. Só depois do credenciamento final o perfil passa a receber ofertas.</div>}
       <form onSubmit={submit} noValidate>
         <Alert error={error} />
+        {error?.code === 'EMAIL_IN_USE' && (
+          <p className="small" role="note"><Link to={`/entrar${specialist ? '?perfil=especialista' : ''}`}>Entrar com a conta existente</Link> · <Link to="/esqueci-senha">Esqueci minha senha</Link></p>
+        )}
         <Field label="Nome completo" error={fieldError(error, 'name')}><input type="text" autoComplete="name" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
         <Field label="E-mail" error={fieldError(error, 'email')}><input type="email" autoComplete="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
         <PasswordField label="Senha" autoComplete="new-password" hint="Mínimo de 10 caracteres, com letras e números." error={fieldError(error, 'password')}
@@ -124,7 +135,8 @@ export function RegisterPage() {
           value={f.confirm} onChange={(v) => setF({ ...f, confirm: v })} />
         <Button type="submit" className="block deep" busy={busy}>Criar cadastro</Button>
       </form>
-      <p className="mt small">Já tem conta? <Link to={`/entrar${params.get('voltar') ? `?voltar=${encodeURIComponent(params.get('voltar')!)}` : ''}`}>Entrar</Link></p>
+      <p className="mt small">Já tem conta? <Link to={specialist ? '/entrar?perfil=especialista' : `/entrar${params.get('voltar') ? `?voltar=${encodeURIComponent(params.get('voltar')!)}` : ''}`}>Entrar</Link></p>
+      {specialist && <p className="small muted">Procura cuidado para você ou sua família? <Link to="/cadastro">Criar cadastro de paciente</Link></p>}
     </AuthLayout>
   );
 }

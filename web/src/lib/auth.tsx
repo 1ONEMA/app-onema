@@ -5,8 +5,10 @@ export type Role = 'PACIENTE' | 'ESPECIALISTA' | 'SUPORTE_ACADEMY' | 'GESTOR_CON
   | 'CREDENCIAMENTO' | 'FINANCEIRO' | 'AUDITOR' | 'OPERADOR_CENTRAL' | 'ADMIN_PRIME';
 export const ADMIN_ROLES: Role[] = ['SUPORTE_ACADEMY', 'GESTOR_CONTEUDO', 'AVALIADOR_RT', 'ADMIN_ACADEMY', 'CREDENCIAMENTO', 'FINANCEIRO', 'AUDITOR', 'OPERADOR_CENTRAL', 'ADMIN_PRIME'];
 
+/** Etapa da especialista calculada no servidor (candidatura → validação RT → Academy → credenciamento). */
+export interface SpecialistStage { state: string; label: string; active: boolean; applicationStatus: string | null }
 export interface Me {
-  user: { id: string; name: string; email: string; roles: Role[]; academyEligible: boolean } | null;
+  user: { id: string; name: string; email: string; roles: Role[]; academyEligible: boolean; specialist?: SpecialistStage | null } | null;
   csrfToken?: string;
   mfa?: { required: boolean; enabled: boolean; verified: boolean; pending: boolean };
 }
