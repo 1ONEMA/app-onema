@@ -1897,4 +1897,30 @@ ALTER TABLE care_events ADD COLUMN partner_term_version TEXT;
 ALTER TABLE care_events ADD COLUMN partner_term_hash TEXT;
 ALTER TABLE tele_episodes ADD COLUMN partner_term_version TEXT;
 ` },
+  { name: '033_web_push', sql: `
+-- 033: Web Push (ONEMA-CALL-001, app fechado): assinaturas do navegador por aparelho e marcador de envio por oferta.
+-- Nenhum dado de paciente é gravado aqui; o conteúdo da notificação é fixo ("PACIENTE · Chamando...").
+CREATE TABLE web_push_subscriptions (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL UNIQUE,
+  p256dh TEXT NOT NULL,
+  auth TEXT NOT NULL,
+  user_agent TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  last_success_at TEXT,
+  failure_count INTEGER NOT NULL DEFAULT 0,
+  disabled_at TEXT
+);
+CREATE INDEX ix_web_push_subscriptions_user ON web_push_subscriptions(user_id) WHERE disabled_at IS NULL;
+-- Um envio por pessoa e referência (ex.: "offer:<evento>"): a mesma oferta não toca duas vezes no mesmo aparelho.
+CREATE TABLE web_push_sent (
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  ref TEXT NOT NULL,
+  sent_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, ref)
+);
+CREATE INDEX ix_web_push_sent_at ON web_push_sent(sent_at);
+` },
 ];
