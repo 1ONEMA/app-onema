@@ -59,6 +59,11 @@ export const config = {
    * ASAAS_PILOT_ONLY=false abre para todos; sem a variável, vale "true" para chave de produção e "false" para sandbox.
    */
   asaasPilotOnly: (process.env.ASAAS_PILOT_ONLY == null || process.env.ASAAS_PILOT_ONLY.trim() === '' ? null : bool(process.env.ASAAS_PILOT_ONLY, true)) as boolean | null,
+  /**
+   * NFS-e automática pelo Asaas (ONEMA-INT-001 doc. 06–08): desligada por padrão. Liga somente após o gate de produção
+   * (contabilidade: códigos, ISS/retenções, competência; RT/CEO: aceite). Sem isso nada é enviado ao Asaas.
+   */
+  nfseEnabled: bool(process.env.NFSE_ENABLED, false),
   /** Repasse acima deste valor exige segunda aprovação (padrão R$ 500,00). */
   payoutDualApprovalCents: Number(process.env.PAYOUT_DUAL_APPROVAL_CENTS ?? 50000),
   /** Bloqueio após cadastrar/trocar a chave Pix antes de receber (padrão 24 h). */

@@ -947,3 +947,14 @@ a.nav-tile:focus-visible { outline: 3px solid var(--green); outline-offset: 2px;
 .bottomnav .bn-icon { display: grid; place-items: center; flex: 0 0 auto; margin-inline: auto; }
 .bottomnav .bn-img { object-fit: cover; object-position: center; }
 .bottomnav a > span:last-child { display: block; width: 100%; text-align: center; }
+
+/* Meu Financeiro (ONEMA-INT-001 doc. 05): prazo do repasse e etapas programado → em processamento → pago. */
+.payout-schedule { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 16px; margin: 8px 0; }
+.payout-schedule div { min-width: 0; }
+.payout-schedule dt { color: var(--muted); }
+.payout-schedule dd { margin: 0; font-weight: 600; }
+.payout-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 6px 0; }
+.list .payout-steps li { padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); }
+.list .payout-steps li.done { border-color: currentColor; color: inherit; font-weight: 600; }
+.list .payout-steps li:last-child { border-bottom: 1px solid var(--line); }
+.list .payout-steps li.done:last-child { border-color: currentColor; }

@@ -11,18 +11,41 @@ import './courtesy-document.css';
  * inclusive não PRIME. NFS-e entra nesta mesma lista quando o fluxo fiscal estiver homologado.
  */
 export function MyDocuments({ documents }: { documents: any[] }) {
+  const fiscal = useApi<{ documents: any[] }>('/api/wallet/fiscal-documents');
+  const resend = useSubmit();
+  const [sent, setSent] = useState<string | null>(null);
+  const invoices = fiscal.data?.documents ?? [];
+  const empty = !documents.length && !invoices.length;
   return (
     <section className="surface">
       <h2><IconDoc /> Minhas notas fiscais e comprovantes</h2>
-      {!documents.length ? <p className="muted">Nenhum documento ainda. Notas fiscais e comprovantes de cortesia aparecem aqui após a conclusão e a validação do atendimento.</p> : (
-        <ul className="list mt">{documents.map((d) => (
-          <li key={d.id}>
-            <div className="row between"><strong>{d.number}</strong><Badge tone="">{d.status}</Badge></div>
-            <div className="small muted">{d.title} · {d.service} · {money(d.valueCents)} · {date(d.issuedAt)}</div>
-            <Link className="small" to={`/carteira/documentos/${d.id}`}>Visualizar · Baixar · Reenviar ›</Link>
-          </li>
-        ))}</ul>
+      {empty ? <p className="muted">Nenhum documento ainda. Notas fiscais e comprovantes de cortesia aparecem aqui após a conclusão e a validação do atendimento.</p> : (
+        <ul className="list mt">
+          {invoices.map((d) => (
+            <li key={d.id}>
+              <div className="row between"><strong>NFS-e{d.number ? ` nº ${d.number}` : ''}</strong><Badge tone="">{d.statusLabel ?? d.status}</Badge></div>
+              <div className="small muted">{d.service} · {money(d.valueCents)}{d.issuedAt ? ` · ${date(d.issuedAt)}` : ''}</div>
+              {d.pdfUrl ? (
+                <div className="small row">
+                  <a href={d.pdfUrl} target="_blank" rel="noopener">Visualizar · Baixar PDF</a>
+                  {d.xmlUrl ? <a href={d.xmlUrl} target="_blank" rel="noopener">XML</a> : null}
+                  <button type="button" className="linklike" disabled={resend.busy}
+                    onClick={async () => { const r = await resend.run('POST', `/api/wallet/fiscal-documents/${d.id}/resend`, {}); if (r) setSent(d.id); }}>Reenviar</button>
+                </div>
+              ) : <div className="small muted">Arquivo disponível após a autorização da prefeitura.</div>}
+              {sent === d.id ? <div className="small">Enviado ao seu e-mail.</div> : null}
+            </li>
+          ))}
+          {documents.map((d) => (
+            <li key={d.id}>
+              <div className="row between"><strong>{d.number}</strong><Badge tone="">{d.status}</Badge></div>
+              <div className="small muted">{d.title} · {d.service} · {money(d.valueCents)} · {date(d.issuedAt)}</div>
+              <Link className="small" to={`/carteira/documentos/${d.id}`}>Visualizar · Baixar · Reenviar ›</Link>
+            </li>
+          ))}
+        </ul>
       )}
+      <Alert error={resend.error} />
     </section>
   );
 }
