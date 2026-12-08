@@ -35,6 +35,8 @@ import { offerPushOnSend, webPushRoutes } from './modules/push/web-push.ts';
 import { primeAdminRoutes } from './modules/prime/admin.ts';
 import { primeRoutes } from './modules/prime/routes.ts';
 import { campaignRoutes } from './modules/campanhas/routes.ts';
+import { billingAdminRoutes } from './modules/billing/routes.ts';
+import { documentRoutes } from './modules/billing/documents.ts';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -148,6 +150,8 @@ export async function buildApp(opts: { serveWeb?: boolean; trustProxy?: boolean 
   await app.register(offerAdminRoutes);
   await app.register(webPushRoutes);
   await app.register(campaignRoutes);
+  await app.register(billingAdminRoutes);
+  await app.register(documentRoutes);
 
   app.get('/api/health', async () => ({ ok: true }));
 

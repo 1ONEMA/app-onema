@@ -7,11 +7,11 @@ import { all } from '../../db/db.ts';
 export interface TimelineItem { at: string; orderId: string; eventId: string | null; kind: string; title: string; detail: string }
 
 export async function careTimeline(patientId: string, orderId?: string): Promise<TimelineItem[]> {
-  const orders = await all<any>(`SELECT id, item_name, paid_at, status FROM service_orders WHERE patient_id = ? ${orderId ? 'AND id = ?' : ''} AND status IN ('PAID','REFUNDED') ORDER BY created_at DESC LIMIT 100`,
+  const orders = await all<any>(`SELECT id, item_name, paid_at, status, provider FROM service_orders WHERE patient_id = ? ${orderId ? 'AND id = ?' : ''} AND status IN ('PAID','REFUNDED') ORDER BY created_at DESC LIMIT 100`,
     ...(orderId ? [patientId, orderId] : [patientId]));
   const items: TimelineItem[] = [];
   for (const o of orders) {
-    if (o.paid_at) items.push({ at: o.paid_at, orderId: o.id, eventId: null, kind: 'PAGAMENTO', title: 'Pagamento confirmado', detail: o.item_name });
+    if (o.paid_at) items.push({ at: o.paid_at, orderId: o.id, eventId: null, kind: 'PAGAMENTO', title: o.provider === 'CORTESIA' ? 'Cortesia autorizada' : 'Pagamento confirmado', detail: o.item_name });
     const events = await all<any>(`SELECT e.id, e.label, e.modality, e.accepted_at, e.started_at, e.completed_at, e.patient_signed_at, e.patient_signature_name,
         u.name AS specialist_name, v.signed_at AS evolution_at, r.created_at AS reviewed_at, r.stars,
         (SELECT sa.coren_number || '-' || sa.coren_uf FROM specialist_applications sa WHERE sa.user_id = e.specialist_id AND sa.status = 'APROVADA') AS coren

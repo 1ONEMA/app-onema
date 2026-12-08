@@ -54,6 +54,11 @@ export const config = {
    */
   asaasTransfersEnabled: bool(process.env.ASAAS_TRANSFERS_ENABLED, false),
   asaasProductionApproved: bool(process.env.ASAAS_PRODUCTION_APPROVED, false),
+  /**
+   * Piloto controlado (ONEMA-INT-001 v1.1): com chave de PRODUÇÃO, só contas liberadas pelo RT/CEO recebem cobrança real.
+   * ASAAS_PILOT_ONLY=false abre para todos; sem a variável, vale "true" para chave de produção e "false" para sandbox.
+   */
+  asaasPilotOnly: (process.env.ASAAS_PILOT_ONLY == null || process.env.ASAAS_PILOT_ONLY.trim() === '' ? null : bool(process.env.ASAAS_PILOT_ONLY, true)) as boolean | null,
   /** Repasse acima deste valor exige segunda aprovação (padrão R$ 500,00). */
   payoutDualApprovalCents: Number(process.env.PAYOUT_DUAL_APPROVAL_CENTS ?? 50000),
   /** Bloqueio após cadastrar/trocar a chave Pix antes de receber (padrão 24 h). */

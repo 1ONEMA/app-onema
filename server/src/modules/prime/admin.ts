@@ -1,4 +1,4 @@
-import { refundPayment } from '../../lib/asaas.ts';
+import { refundPayment, refundOrderPayment } from '../../lib/asaas.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../../config.ts';
@@ -222,8 +222,9 @@ export async function primeAdminRoutes(app: FastifyInstance) {
       const o = await one<any>('SELECT * FROM service_orders WHERE id = ?', id);
       if (!o) throw notFound();
       if (o.status !== 'PAID') throw conflict('INVALID_STATE', 'Somente pedidos pagos podem ser estornados.');
+      if (o.provider === 'CORTESIA') throw conflict('COURTESY_NOT_REFUNDABLE', 'Atendimento em cortesia: não houve pagamento a estornar.');
       const now = nowIso(), proto = `EST-${now.slice(0, 10).replace(/-/g, '')}-${id.slice(0, 6).toUpperCase()}`;
-      if (o.provider === 'ASAAS' && o.provider_ref) await refundPayment(o.provider_ref, `Estorno ONEMA ${proto}`);
+      if (o.provider === 'ASAAS' && o.provider_ref) await refundOrderPayment(o, `Estorno ONEMA ${proto}`);
       await run(`UPDATE service_orders SET status = 'REFUNDED' WHERE id = ?`, id);
       await run(`INSERT INTO refund_requests (id, order_id, type, reason, amount_cents, status, protocol, requested_by, requested_at, provider, provider_result, decided_by, decided_at, decision_note)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, uid(), id, 'ESTORNO', 'Estorno de pedido', o.final_price_cents, 'REFUNDED', proto, o.patient_id, now, o.provider,
