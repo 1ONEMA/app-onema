@@ -31,7 +31,6 @@ import { teleRoutes } from './modules/tele/routes.ts';
 import { carteiraRoutes } from './modules/carteira/routes.ts';
 import { onlineCallRoutes } from './modules/care/online-call.ts';
 import { offerAdminRoutes } from './modules/care/offer-admin.ts';
-import { offerPushOnSend, webPushRoutes } from './modules/push/web-push.ts';
 import { primeAdminRoutes } from './modules/prime/admin.ts';
 import { primeRoutes } from './modules/prime/routes.ts';
 
@@ -107,9 +106,6 @@ export async function buildApp(opts: { serveWeb?: boolean; trustProxy?: boolean 
     return payload;
   });
 
-  // Web Push: avisos de oferta nova (ver modules/push/web-push.ts).
-  app.addHook('onSend', offerPushOnSend);
-
   app.setErrorHandler((err: any, req, reply) => {
     if (err instanceof AppError) return sendError(reply, err, req.correlationId);
     if (err?.statusCode && err.statusCode < 500) {
@@ -145,7 +141,6 @@ export async function buildApp(opts: { serveWeb?: boolean; trustProxy?: boolean 
   await app.register(carteiraRoutes);
   await app.register(onlineCallRoutes);
   await app.register(offerAdminRoutes);
-  await app.register(webPushRoutes);
 
   app.get('/api/health', async () => ({ ok: true }));
 

@@ -26,9 +26,6 @@ export default async () => {
   // Motor de ofertas (PAC-03): abertura programada, ampliação de onda e janela vencida, mesmo sem ninguém com a tela aberta.
   const { runOfferSweep } = await import('../../server/src/modules/care/offer-engine.ts');
   try { await runOfferSweep(true); } catch (e: any) { console.error('[ofertas] falha na varredura:', e?.message); }
-  // Web Push: avisa as especialistas das ofertas abertas/ampliadas pela varredura (app fechado) e limpa marcadores antigos.
-  const { dispatchOfferPushes, purgePushMarkers } = await import('../../server/src/modules/push/web-push.ts');
-  try { console.log('Web Push de ofertas:', JSON.stringify(await dispatchOfferPushes()), 'marcadores removidos:', await purgePushMarkers()); } catch (e: any) { console.error('[web-push] falha:', e?.message); }
 };
 
 export const config: Config = { schedule: '@hourly' };

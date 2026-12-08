@@ -8,7 +8,6 @@ import { Alert, Badge, Button, ErrorState, Loading } from '../../ui/ui';
 import { emitPhotoChanged } from '../../lib/photo-events';
 import { PartnerTermBanner } from './PartnerTerm';
 import { AVAILABILITY_EVENT, CallSoundControl } from '../../ui/OfferCall';
-import { PushCallControl } from '../../ui/PushCallControl';
 
 const JOURNEY: Record<string, string> = { NAO_INICIADA: 'Jornada de integração não iniciada', EM_ANDAMENTO: 'Jornada de integração em andamento', CONCLUIDA: 'Jornada de integração concluída' };
 const WHEN: Record<string, string> = { AGORA: 'Agora', HOJE: 'Hoje', PROXIMOS_DIAS: 'Próximos dias', AGENDAR: '' };
@@ -71,15 +70,13 @@ export function SpecialistPanel({ offers, onOffersChange }: { offers: any; onOff
             <p className="small"><strong>{offers.offers.length} oferta(s) ativa(s)</strong> · {first.label} · {first.region ?? 'região a confirmar'} · {WHEN[first.when_pref] ?? ''}{first.when_date ? ` ${first.when_date.split('-').reverse().join('/')}` : ''}{first.time_window ? `, ${TW[first.time_window]}` : ''} · repasse {money(first.unit_payout_cents)}</p>
           ) : <p className="small muted">Sem ofertas ativas. As oportunidades compatíveis com seu perfil aparecem aqui.</p>)}
           {p.available && first && <a className="btn deep block" href="#ofertas">Ver oferta</a>}
-          {!alerts && p.available && <PushCallControl compact />}
-          <button type="button" className="linklike small mt" aria-expanded={alerts} onClick={() => setAlerts(!alerts)}>Configurar alertas: som, app fechado e WhatsApp</button>
+          <button type="button" className="linklike small mt" aria-expanded={alerts} onClick={() => setAlerts(!alerts)}>Configurar alertas: som e WhatsApp</button>
           {alerts && (
             <div className="sp-alerts">
               <label className="choice"><input type="checkbox" checked={p.soundAlerts} onChange={(e) => setPref({ soundAlerts: e.target.checked })} /><span>Toque da chamada de oferta ({p.soundAlerts ? 'ativado' : 'desativado'})</span></label>
               <label className="choice"><input type="checkbox" checked={p.whatsappAlerts} onChange={(e) => setPref({ whatsappAlerts: e.target.checked })} /><span>Aviso pelo WhatsApp ({p.whatsappAlerts ? 'ativado' : 'desativado'}){!data.whatsappAvailable && <span className="small muted"> · o envio começa quando o canal oficial do WhatsApp da ONEMA for ativado</span>}</span></label>
               <CallSoundControl />
-              <p className="small muted mb0">Com o app aberto e você Disponível, cada oferta nova chama uma vez (PACIENTE · Chamando...). O navegador exige um toque para liberar o som neste aparelho.</p>
-              <PushCallControl />
+              <p className="small muted mb0">Com o app aberto e você Disponível, cada oferta nova chama uma vez (PACIENTE · Chamando...). O navegador exige um toque para liberar o som neste aparelho. Ainda não há chamada com o app fechado.</p>
             </div>
           )}
         </article>
