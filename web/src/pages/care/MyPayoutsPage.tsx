@@ -5,6 +5,15 @@ import { dateTime, money } from '../../lib/format';
 import { Alert, Badge, Button, Empty, ErrorState, Field, Loading, fieldError } from '../../ui/ui';
 
 const TONE: Record<string, string> = { CONFIRMADO: '', CANCELADO: 'dark', RECUSADO: 'red', BLOQUEADO: 'red', FALHA: 'orange', SALDO_INSUFICIENTE: 'orange', ENVIO_INCERTO: 'orange' };
+const STEPS = [['PROGRAMADO', 'Programado'], ['EM_PROCESSAMENTO', 'Em processamento'], ['PAGO', 'Pago']] as const;
+const stepIndex = (stage: string) => (stage === 'PAGO' ? 2 : stage === 'EM_PROCESSAMENTO' ? 1 : stage === 'PROGRAMADO' ? 0 : -1);
+const WEEK = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+/** AAAA-MM-DD → 15/01/2027 (sexta-feira). */
+function dayLabel(d?: string | null, weekday = true) {
+  if (!d) return '—';
+  const br = `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+  return weekday ? `${br} (${WEEK[new Date(`${d}T12:00:00Z`).getUTCDay()]})` : br;
+}
 const KEY_TYPES = [['CPF', 'CPF (recomendado)'], ['EMAIL', 'E-mail'], ['PHONE', 'Celular'], ['EVP', 'Chave aleatória']] as const;
 
 /** Repasses da especialista: chave Pix (com verificação forte) e situação de cada repasse. Sem preço do paciente. */
@@ -13,7 +22,7 @@ export function MyPayoutsPage() {
   const save = useSubmit<any>();
   const [edit, setEdit] = useState(false);
   const [f, setF] = useState({ pixKeyType: 'CPF', pixKey: '', holderName: '', password: '' });
-  useEffect(() => { document.title = 'Meus repasses · ONEMA SAÚDE'; }, []);
+  useEffect(() => { document.title = 'Meu Financeiro · ONEMA SAÚDE'; }, []);
   if (loading && !data) return <Loading />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
   const d = data.destination;
@@ -25,7 +34,7 @@ export function MyPayoutsPage() {
   return (
     <div className="flow">
       <div className="eyebrow-teal">Rede ONEMA ONE</div>
-      <h1 className="display-light">Meus repasses</h1>
+      <h1 className="display-light">Meu Financeiro</h1>
       <p className="lead">{data.rule}</p>
 
       <section className="flow-card">
@@ -53,14 +62,25 @@ export function MyPayoutsPage() {
 
       <section className="flow-card mt">
         <h2>Repasses</h2>
+        <p className="small muted">Programado → em processamento → pago. O comprovante aparece depois da confirmação do Pix.</p>
         {!data.payouts.length ? <Empty title="Nenhum repasse ainda." /> : (
           <ul className="list">{data.payouts.map((p: any) => (
             <li key={p.id}>
               <div className="row between"><strong>{p.label}</strong><Badge tone={TONE[p.status] ?? 'blue'}>{p.statusLabel}</Badge></div>
+              {p.forecastDate && (
+                <dl className="payout-schedule small">
+                  <div><dt>Atendimento validado</dt><dd>{dayLabel(p.validatedDate)}</dd></div>
+                  <div><dt>Repasse contratado</dt><dd>{money(p.grossCents)}</dd></div>
+                  <div><dt>Previsão / limite</dt><dd>{dayLabel(p.forecastDate, false)} / {dayLabel(p.limitDate, false)}{p.revisedForecastDate && p.stage !== 'PAGO' && <> · <strong>previsão revisada {dayLabel(p.revisedForecastDate, false)}</strong></>}</dd></div>
+                </dl>
+              )}
+              <ol className="payout-steps small" aria-label="Situação do repasse">
+                {STEPS.map(([k, l], i) => <li key={k} className={stepIndex(p.stage) >= i ? 'done' : ''} aria-current={stepIndex(p.stage) === i ? 'step' : undefined}>{l}</li>)}
+              </ol>
               <div className="small muted">
                 {p.completedAt ? `Concluído ${dateTime(p.completedAt)} · ` : ''}Bruto {money(p.grossCents)}{p.withholdingCents ? ` · retenções ${money(p.withholdingCents)}` : ''} · <strong>líquido {money(p.netCents)}</strong>
-                {p.dueAt && !p.confirmedAt && ` · previsão até ${dateTime(p.dueAt)}`}{p.confirmedAt && ` · pago ${dateTime(p.confirmedAt)}`}
-                {p.receiptUrl && <> · <a href={p.receiptUrl} target="_blank" rel="noopener noreferrer">comprovante</a></>}
+                {!p.forecastDate && p.dueAt && !p.confirmedAt && ` · previsão até ${dateTime(p.dueAt)}`}{p.confirmedAt && ` · pago ${dateTime(p.confirmedAt)}`}
+                {p.receiptUrl && <> · <a href={p.receiptUrl} target="_blank" rel="noopener noreferrer">comprovante</a></>}{p.transferRef && ` · Pix …${p.transferRef}`}
               </div>
               {p.note && <div className="small">{p.note}</div>}
             </li>

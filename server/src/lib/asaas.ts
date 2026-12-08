@@ -101,6 +101,11 @@ export async function createPixTransfer(p: { valueCents: number; pixKey: string;
     description: p.description.slice(0, 140), externalReference: p.externalReference,
   });
 }
+/** Saldo disponível da conta (GET /v3/finance/balance), em centavos. */
+export async function getBalanceCents(): Promise<number | null> {
+  const r = await asaas<any>('GET', '/finance/balance');
+  return typeof r?.balance === 'number' ? Math.round(r.balance * 100) : null;
+}
 export const getTransfer = (id: string) => asaas<any>('GET', `/transfers/${encodeURIComponent(id)}`);
 /** Procura uma transferência pelo id interno (após timeout), sem criar outra. */
 export async function findTransferByReference(ref: string, sinceDate: string) {

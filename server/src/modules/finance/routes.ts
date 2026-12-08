@@ -19,7 +19,7 @@ import { sendEmail } from '../../lib/email.ts';
 import { openField } from '../../lib/security.ts';
 import { notify } from '../prime/core.ts';
 import {
-  PAYOUT_LABEL, applyTransferStatus, authorizePayout, independentApprovers, singleOperatorMode, currentDestination, maskPixKey, notifyRole, payoutBlockers, resolveOccurrence,
+  PAYOUT_LABEL, payoutStage, applyTransferStatus, authorizePayout, independentApprovers, singleOperatorMode, currentDestination, maskPixKey, notifyRole, payoutBlockers, resolveOccurrence,
   resolveUncertain, sendTransfer, validatePayout,
 } from './payouts.ts';
 import { REFUND_LABEL, decideRefund, refundView, requestRefund } from './refunds.ts';
@@ -47,14 +47,16 @@ export async function financeRoutes(app: FastifyInstance) {
   app.get('/api/specialist/payouts', async (req) => {
     const a = requireRoles(req, ['ESPECIALISTA']);
     const rows = await all<any>(`SELECT p.id, p.status, p.amount_cents, p.withholding_cents, p.due_at, p.validated_at, p.sent_at, p.confirmed_at, p.transfer_receipt_url, p.failure_reason,
-        e.label, e.completed_at FROM payout_entries p JOIN care_events e ON e.id = p.event_id WHERE p.specialist_id = ? ORDER BY e.completed_at DESC NULLS LAST, p.created_at DESC LIMIT 200`, a.userId);
+        p.d0_date, p.forecast_date, p.limit_date, p.revised_forecast_date, p.transfer_id, e.label, e.completed_at FROM payout_entries p JOIN care_events e ON e.id = p.event_id WHERE p.specialist_id = ? ORDER BY e.completed_at DESC NULLS LAST, p.created_at DESC LIMIT 200`, a.userId);
     return {
       destination: destinationView(await currentDestination(a.userId)),
       payouts: rows.map((p) => ({ id: p.id, label: p.label, completedAt: p.completed_at, status: p.status, statusLabel: PAYOUT_LABEL[p.status],
         grossCents: p.amount_cents, withholdingCents: p.withholding_cents ?? 0, netCents: p.amount_cents - (p.withholding_cents ?? 0),
-        dueAt: p.due_at, sentAt: p.sent_at, confirmedAt: p.confirmed_at, receiptUrl: p.transfer_receipt_url,
+        dueAt: p.due_at, sentAt: p.sent_at, confirmedAt: p.confirmed_at, receiptUrl: p.status === 'CONFIRMADO' ? p.transfer_receipt_url : null,
+        stage: payoutStage(p.status), validatedDate: p.d0_date, forecastDate: p.forecast_date, limitDate: p.limit_date, revisedForecastDate: p.revised_forecast_date,
+        transferRef: p.status === 'CONFIRMADO' && p.transfer_id ? String(p.transfer_id).slice(-8) : null,
         note: ['FALHA', 'SALDO_INSUFICIENTE', 'ENVIO_INCERTO', 'BLOQUEADO'].includes(p.status) ? 'A Central ONEMA está tratando este repasse.' : null })),
-      rule: 'Repasse por Pix após o atendimento concluído, assinado pelo paciente e validado pela Central. Meta interna: até 48 h após a validação (não é garantia bancária).',
+      rule: 'Repasse integral do valor contratado, por Pix, após o atendimento concluído, assinado pelo paciente e validado pela Central. Previsão: 2 dias úteis após a validação; limite: 2 dias úteis (validação de segunda a quarta) ou 4 dias úteis (quinta a domingo). Feriados bancários não contam; pode ser antecipado.',
     };
   });
 
@@ -138,6 +140,7 @@ export async function financeRoutes(app: FastifyInstance) {
       payouts: await Promise.all(payouts.map(async (p) => ({
         id: p.id, label: p.label, itemCode: p.item_code, specialist: p.specialist_name, amountCents: p.amount_cents, status: p.status, statusLabel: PAYOUT_LABEL[p.status],
         completedAt: p.completed_at, patientSignedAt: p.patient_signed_at, validatedAt: p.validated_at, validatedBy: p.validated_by, dueAt: p.due_at,
+        forecastDate: p.forecast_date, limitDate: p.limit_date, revisedForecastDate: p.revised_forecast_date,
         authorizedBy: p.authorized_by, authorizedAt: p.authorized_at, secondApprover: p.second_approver_id, reprocessRequestedBy: p.reprocess_requested_by,
         transferId: p.transfer_id, transferStatus: p.transfer_status, feeCents: p.transfer_fee_cents, receiptUrl: p.transfer_receipt_url, failureReason: p.failure_reason,
         blockedReason: p.blocked_reason, attempts: p.attempts, destination: p.dest_masked ? `${p.dest_masked} (${p.dest_status === 'VERIFICADA' ? 'verificada' : 'a conferir'})` : null,

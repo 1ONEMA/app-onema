@@ -3,7 +3,9 @@ import { useAuth } from '../../lib/auth';
 import { useApi, useSubmit } from '../../lib/hooks';
 import { dateTime, money } from '../../lib/format';
 import { Alert, Badge, Button, Empty, ErrorState, Loading, PageHeader } from '../../ui/ui';
+import { ReconciliationPanel } from './Reconciliation';
 
+const br = (d?: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—');
 const TONE: Record<string, string> = {
   A_LIQUIDAR: 'orange', VALIDADO: 'blue', PROGRAMADO: 'blue', ENVIADO: 'blue', CONFIRMADO: '', FALHA: 'red', SALDO_INSUFICIENTE: 'red',
   ENVIO_INCERTO: 'orange', BLOQUEADO: 'red', RECUSADO: 'red', CANCELADO: 'dark',
@@ -18,7 +20,7 @@ export function PayoutsPage() {
   const { data, error, loading, reload } = useApi<any>('/api/admin/finance/overview');
   const act = useSubmit<any>();
   const [msg, setMsg] = useState<string | null>(null);
-  const [tab, setTab] = useState<'repasses' | 'chaves' | 'reembolsos' | 'ocorrencias'>('repasses');
+  const [tab, setTab] = useState<'repasses' | 'chaves' | 'reembolsos' | 'ocorrencias' | 'conciliacao'>('repasses');
   if (loading && !data) return <Loading />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
   const canValidate = has('OPERADOR_CENTRAL', 'AVALIADOR_RT');
@@ -37,15 +39,15 @@ export function PayoutsPage() {
   return (
     <>
       <PageHeader kicker="Central ONEMA" title="Repasses e reembolsos">
-        <p>Repasse por Pix após atendimento concluído, assinado pelo paciente e validado. Meta interna: até 48 h após a validação.
+        <p>Repasse por Pix após atendimento concluído, assinado pelo paciente e validado. Previsão D+2 dias úteis; limite D+2 (validação seg–qua) ou D+4 úteis (qui–dom).
           Modo atual: <strong>{data.mode === 'ASAAS' ? 'transferência pelo Asaas' : 'manual (Financeiro paga e registra o comprovante)'}</strong>.
           Repasses acima de {money(data.dualApprovalCents)} exigem segunda aprovação.</p>
       </PageHeader>
       <SingleOperator isAdm={isAdm} />
       <nav className="pills" aria-label="Seções">
-        {(['repasses', 'chaves', 'reembolsos', 'ocorrencias'] as const).map((t) => (
+        {(['repasses', 'chaves', 'reembolsos', 'ocorrencias', 'conciliacao'] as const).map((t) => (
           <button key={t} type="button" className={tab === t ? 'active' : ''} aria-pressed={tab === t} onClick={() => setTab(t)}>
-            {{ repasses: `Repasses (${open.length})`, chaves: `Chaves Pix (${data.destinations.length})`, reembolsos: 'Reembolsos', ocorrencias: 'Ocorrências' }[t]}
+            {{ repasses: `Repasses (${open.length})`, chaves: `Chaves Pix (${data.destinations.length})`, reembolsos: 'Reembolsos', ocorrencias: 'Ocorrências', conciliacao: 'Conciliação e notas' }[t]}
           </button>
         ))}
       </nav>
@@ -59,7 +61,8 @@ export function PayoutsPage() {
               <li key={p.id}>
                 <div className="row between"><strong>{p.label} · {p.specialist ?? '—'}</strong><Badge tone={TONE[p.status] ?? ''}>{p.statusLabel}</Badge></div>
                 <div className="small muted">{p.itemCode} · {money(p.amountCents)} · concluído {dateTime(p.completedAt)} · assinado pelo paciente {dateTime(p.patientSignedAt)}
-                  {p.dueAt && <> · prazo-alvo <strong>{dateTime(p.dueAt)}</strong></>} · chave: {p.destination ?? 'não cadastrada'}</div>
+                  {p.forecastDate ? <> · previsão <strong>{br(p.forecastDate)}</strong> · limite <strong>{br(p.limitDate)}</strong>{p.revisedForecastDate && <> · revisada <strong>{br(p.revisedForecastDate)}</strong></>}</>
+                    : p.dueAt && <> · prazo-alvo <strong>{dateTime(p.dueAt)}</strong></>} · chave: {p.destination ?? 'não cadastrada'}</div>
                 {p.blockers.length > 0 && <div className="caution small mt">Pendências: {p.blockers.join(' ')}</div>}
                 {(p.failureReason || p.blockedReason) && <div className="danger small mt">{p.failureReason ?? p.blockedReason}</div>}
                 {p.authorizedBy && p.status === 'VALIDADO' && <div className="small">Primeira aprovação registrada — aguardando a segunda.</div>}
@@ -83,6 +86,8 @@ export function PayoutsPage() {
             ))}</ul></details>}
         </section>
       )}
+
+      {tab === 'conciliacao' && <ReconciliationPanel canAct={isFin || isAdm} isAdm={isAdm} />}
 
       {tab === 'chaves' && (
         <section className="surface">
