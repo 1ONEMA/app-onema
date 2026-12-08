@@ -1,0 +1,299 @@
+{
+ "package": "Campanhas ONEMA V5.8.1",
+ "contentVersion": "V5.8.1",
+ "audioVersion": "V5.8",
+ "source": {
+  "file": "campanhas_controle.json",
+  "sha256": "46e2abab65868348cfb53df3e5a7e4e4b76cedf980af9082fa9ca968225602df"
+ },
+ "files": [
+  {
+   "file": "audio/01_janeiro.mp3",
+   "sha256": "63e9ac3b22f023f2b97570a377878005a6ff535904a233d229a2c711d9132307",
+   "bytes": 1196972,
+   "source": "audio_v5/01_janeiro.mp3",
+   "month": 1,
+   "kind": "AUDIO"
+  },
+  {
+   "file": "imagens/01_janeiro.png",
+   "sha256": "3b2a3069c02f6a7fefb4330ad9c7c30b7141da1aa6f7d8d063935bf733ef4d6a",
+   "bytes": 398522,
+   "source": "assets/campanhas/01_janeiro.png",
+   "month": 1,
+   "kind": "IMAGE"
+  },
+  {
+   "file": "legendas/01_janeiro_dialogos.srt",
+   "sha256": "788ad1dec71c0876ab0702d24b267f418ccaa70849c035aeb358c8455f2251bb",
+   "bytes": 1774,
+   "source": "legendas/01_janeiro_dialogos.srt",
+   "month": 1,
+   "kind": "SRT"
+  },
+  {
+   "file": "audio/02_fevereiro.mp3",
+   "sha256": "dcc275642aa7a6db763d7e781822f567cb16b1e90ecbf172c47cb7407d0ecf16",
+   "bytes": 1178540,
+   "source": "audio_v5/02_fevereiro.mp3",
+   "month": 2,
+   "kind": "AUDIO"
+  },
+  {
+   "file": "imagens/02_fevereiro.png",
+   "sha256": "8e46530b62e57418e68507f35da6fdc671738334ef6a5dadc01214301d4f28ec",
+   "bytes": 431975,
+   "source": "assets/campanhas/02_fevereiro.png",
+   "month": 2,
+   "kind": "IMAGE"
+  },
+  {
+   "file": "legendas/02_fevereiro_dialogos.srt",
+   "sha256": "d2e7ff5e068e3b2f763c2e41c3588e42a9cdf1083da0180ccdf9ff1268742361",
+   "bytes": 1783,
+   "source": "legendas/02_fevereiro_dialogos.srt",
+   "month": 2,
+   "kind": "SRT"
+  },
+  {
+   "file": "audio/03_marco.mp3",
+   "sha256": "0cbbc9ace5b325b365ebccdb528f69f2bd787bc7fb91a232600c8b38910dc317",
+   "bytes": 1298348,
+   "source": "audio_v5/03_marco.mp3",
+   "month": 3,
+   "kind": "AUDIO"
+  },
+  {
+   "file": "imagens/03_marco.png",
+   "sha256": "9f465da8533514698866868583666699bfedc92d5ecbcfa6879cea84300fc1d6",
+   "bytes": 386413,
+   "source": "assets/campanhas/03_marco.png",
+   "month": 3,
+   "kind": "IMAGE"
+  },
+  {
+   "file": "legendas/03_marco_dialogos.srt",
+   "sha256": "85fbbdb008f830b8f8402f33d247d56d59cdb9019d0839ba2fac37ee984d1e8a",
+   "bytes": 1832,
+   "source": "legendas/03_marco_dialogos.srt",
+   "month": 3,
+   "kind": "SRT"
+  },
+  {
+   "file": "audio/04_abril.mp3",
+   "sha256": "e044ff1e662f0e7ebafe6c22363d25702b2861a4a6b818d451fb61861ba9170a",
+   "bytes": 1329068,
+   "source": "audio_v5/04_abril.mp3",
+   "month": 4,
+   "kind": "AUDIO"
+  },
+  {
+   "file": "imagens/04_abril.png",
+   "sha256": "3cd76f33a86a4bd38a91564ed7f56206d70d009d751a2bd270a861c598d6fd79",
+   "bytes": 423646,
+   "source": "assets/campanhas/04_abril.png",
+   "month": 4,
+   "kind": "IMAGE"
+  },
+  {
+   "file": "legendas/04_abril_dialogos.srt",
+   "sha256": "061d735c57828fa724dcd43fe2f183bfe6e7a28c72e5354ddaa5b31f0ae4aa51",
+   "bytes": 1801,
+   "source": "legendas/04_abril_dialogos.srt",
+   "month": 4,
+   "kind": "SRT"
+  },
+  {
+   "file": "audio/05_maio.mp3",
+   "sha256": "bc804af689387baa42d2a6a31b652e6c3bd14a5ac2d88952fa3fc00a45ed1b0f",
+   "bytes": 1190828,
+   "source": "audio_v5/05_maio.mp3",
+   "month": 5,
+   "kind": "AUDIO"
+  },
+  {
+   "file": "imagens/05_maio.png",
+   "sha256": "4fbdcad735fefb6f9ee37407905589bc2a12bca6d1552bd336422db47df93981",
+   "bytes": 390795,
+   "source": "assets/campanhas/05_maio.png",
+   "month": 5,
+   "kind": "IMAGE"
+  },
+  {
+   "file": "legendas/05_maio_dialogos.srt",
+   "sha256": "015576449ac789c0250f0a6586039a80c397a62af69845b91b88139e6c05b715",
+   "bytes": 1769,
+   "source": "legendas/05_maio_dialogos.srt",
+   "month": 5,
+   "kind": "SRT"
+  },
+  {
+   "file": "audio/06_junho.mp3",
+   "sha256": "47cc84965b177c424be6c5ae20d02909bde76d39c6b4371ee99134dd2c9d8762",
+   "bytes": 1116716,
+   "source": "audio_v5/06_junho.mp3",
+   "month": 6,
+   "kind": "AUDIO"
+  },
+  {
+   "file": "imagens/06_junho.png",
+   "sha256": "5545df65197a2803799700147e1cede34694bd63eb34d22f0feeecbbc9bb51f4",
+   "bytes": 435422,
+   "source": "assets/campanhas/06_junho.png",
+   "month": 6,
+   "kind": "IMAGE"
+  },
+  {
+   "file": "legendas/06_junho_dialogos.srt",
+   "sha256": "0f8cc64f0e850adf57334d4b8bd29072541dacf06c84683f82c8c63cab5bcaa7",
+   "bytes": 1713,
+   "source": "legendas/06_junho_dialogos.srt",
+   "month": 6,
+   "kind": "SRT"
+  },
+  {
+   "file": "audio/07_julho.mp3",
+   "sha256": "5c875d2e5b81283051b3041c7abea169cfaed7c050ee5d6322643102de142866",
+   "bytes": 1337900,
+   "source": "audio_v5/07_julho.mp3",
+   "month": 7,
+   "kind": "AUDIO"
+  },
+  {
+   "file": "imagens/07_julho.png",
+   "sha256": "0564ae031cff92c328bc5f45fa4943e77759d2103d8f832830258a3607c3d641",
+   "bytes": 395430,
+   "source": "assets/campanhas/07_julho.png",
+   "month": 7,
+   "kind": "IMAGE"
+  },
+  {
+   "file": "legendas/07_julho_dialogos.srt",
+   "sha256": "69faa3c7b7cfe2816f5b9fab2009649675232cc423b3a059cfce9e0dd2a0c072",
+   "bytes": 1796,
+   "source": "legendas/07_julho_dialogos.srt",
+   "month": 7,
+   "kind": "SRT"
+  },
+  {
+   "file": "audio/08_agosto.mp3",
+   "sha256": "36172ef360afcfb595c3fbe886611d661b93b6c484acf5d19c43dca671106574",
+   "bytes": 1128236,
+   "source": "audio_v5/08_agosto.mp3",
+   "month": 8,
+   "kind": "AUDIO"
+  },
+  {
+   "file": "imagens/08_agosto.png",
+   "sha256": "b478ae0065cc89682add4976c19e330277e661c4164418fc0d1dafea8f72945d",
+   "bytes": 492854,
+   "source": "assets/campanhas/08_agosto.png",
+   "month": 8,
+   "kind": "IMAGE"
+  },
+  {
+   "file": "legendas/08_agosto_dialogos.srt",
+   "sha256": "7f8f824e33c6b5307be17daaa19d3c7e82310b40888cb6f717c75433a8d44af4",
+   "bytes": 1760,
+   "source": "legendas/08_agosto_dialogos.srt",
+   "month": 8,
+   "kind": "SRT"
+  },
+  {
+   "file": "audio/09_setembro.mp3",
+   "sha256": "bbb45218b8e8cd481630cfee2751735fc1836c5cab61ed9c7e2bcfb31bde85ab",
+   "bytes": 1526444,
+   "source": "audio_v5/09_setembro.mp3",
+   "month": 9,
+   "kind": "AUDIO"
+  },
+  {
+   "file": "imagens/09_setembro.png",
+   "sha256": "a40964531be184b315816c3eb769a3aaf9df8a49d51696a1ffe32186d9db8396",
+   "bytes": 414944,
+   "source": "assets/campanhas/09_setembro.png",
+   "month": 9,
+   "kind": "IMAGE"
+  },
+  {
+   "file": "legendas/09_setembro_dialogos.srt",
+   "sha256": "4715c7c367c8beb1b89b68b54870de98cac8bc0ddb73ae0cb091d27eb6f92e19",
+   "bytes": 1988,
+   "source": "legendas/09_setembro_dialogos.srt",
+   "month": 9,
+   "kind": "SRT"
+  },
+  {
+   "file": "audio/10_outubro.mp3",
+   "sha256": "aadf53da9b750c36f80885dc4cc958b06f232d1ea0c222e000a31d5e776949bb",
+   "bytes": 1130924,
+   "source": "audio_v5/10_outubro.mp3",
+   "month": 10,
+   "kind": "AUDIO"
+  },
+  {
+   "file": "imagens/10_outubro.png",
+   "sha256": "f0f3d920bd3ea535a449851c7b824cd7c1fe2e3a5a889ad81f603c7fd30c1463",
+   "bytes": 472795,
+   "source": "assets/campanhas/10_outubro.png",
+   "month": 10,
+   "kind": "IMAGE"
+  },
+  {
+   "file": "legendas/10_outubro_dialogos.srt",
+   "sha256": "3802a5f87cf42e1301c62f66d79d7dc612d5129d3e849e278fe7e09a8b593557",
+   "bytes": 1734,
+   "source": "legendas/10_outubro_dialogos.srt",
+   "month": 10,
+   "kind": "SRT"
+  },
+  {
+   "file": "audio/11_novembro.mp3",
+   "sha256": "9880c24c7a002d3016e87c78c7062dabf0fdc6d7e3018c9866364192a6b694d2",
+   "bytes": 1631660,
+   "source": "audio_v5/11_novembro.mp3",
+   "month": 11,
+   "kind": "AUDIO"
+  },
+  {
+   "file": "imagens/11_novembro.png",
+   "sha256": "2b6c0d4cb60793e6159b3bc82cd4f4b1dc4061ed34e8850676c1d946c606b4c7",
+   "bytes": 480413,
+   "source": "assets/campanhas/11_novembro.png",
+   "month": 11,
+   "kind": "IMAGE"
+  },
+  {
+   "file": "legendas/11_novembro_dialogos.srt",
+   "sha256": "de782ce9aa08643966491e9614f003b6984b2c7363189462e8f8c5d8ada781be",
+   "bytes": 2137,
+   "source": "legendas/11_novembro_dialogos.srt",
+   "month": 11,
+   "kind": "SRT"
+  },
+  {
+   "file": "audio/12_dezembro.mp3",
+   "sha256": "1023b0fa51b58233c5f8122c778ea7e2e197b3285aceea998bca624bf785de6d",
+   "bytes": 1693868,
+   "source": "audio_v5/12_dezembro.mp3",
+   "month": 12,
+   "kind": "AUDIO"
+  },
+  {
+   "file": "imagens/12_dezembro.png",
+   "sha256": "361819b5590487668cb20e71950bf6d7f37f690ac726acae600ee33dd12c6611",
+   "bytes": 460562,
+   "source": "assets/campanhas/12_dezembro.png",
+   "month": 12,
+   "kind": "IMAGE"
+  },
+  {
+   "file": "legendas/12_dezembro_dialogos.srt",
+   "sha256": "282997d62aed34b6d2ffb7101242d2c8784bc2578bf9c4b89bc1d824496aa59d",
+   "bytes": 2167,
+   "source": "legendas/12_dezembro_dialogos.srt",
+   "month": 12,
+   "kind": "SRT"
+  }
+ ]
+}

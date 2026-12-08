@@ -33,6 +33,7 @@ import { onlineCallRoutes } from './modules/care/online-call.ts';
 import { offerAdminRoutes } from './modules/care/offer-admin.ts';
 import { primeAdminRoutes } from './modules/prime/admin.ts';
 import { primeRoutes } from './modules/prime/routes.ts';
+import { campaignRoutes } from './modules/campanhas/routes.ts';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
@@ -141,6 +142,7 @@ export async function buildApp(opts: { serveWeb?: boolean; trustProxy?: boolean 
   await app.register(carteiraRoutes);
   await app.register(onlineCallRoutes);
   await app.register(offerAdminRoutes);
+  await app.register(campaignRoutes);
 
   app.get('/api/health', async () => ({ ok: true }));
 

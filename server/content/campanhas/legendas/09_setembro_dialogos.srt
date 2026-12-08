@@ -1,0 +1,79 @@
+1
+00:00:02,100 --> 00:00:04,788
+Rafael: Marcelo? Posso entrar?
+
+2
+00:00:04,998 --> 00:00:09,084
+Marcelo: Pode. Desculpa não responder suas mensagens.
+
+3
+00:00:09,404 --> 00:00:12,762
+Rafael: Eu senti sua falta. Posso sentar?
+
+4
+00:00:13,012 --> 00:00:17,285
+Marcelo: Pode. Eu... não tenho conseguido fazer quase nada.
+
+5
+00:00:17,725 --> 00:00:20,065
+Rafael: Quer me contar como estão seus dias?
+
+6
+00:00:20,275 --> 00:00:27,836
+Marcelo: Eu acordo e parece que nada vai mudar. Aí finjo que tô ocupado. É mais fácil do que explicar.
+
+7
+00:00:28,156 --> 00:00:30,354
+Rafael: Você não precisa fingir comigo.
+
+8
+00:00:30,604 --> 00:00:32,861
+Marcelo: Tenho medo de você achar exagero.
+
+9
+00:00:33,241 --> 00:00:39,734
+Rafael: Eu levo o que você tá sentindo a sério. Você tem pensado em se machucar ou em tirar a própria vida?
+
+10
+00:00:39,944 --> 00:00:46,435
+Marcelo: Não agora. Mas eu tô sem esperança. E não quero continuar guardando isso.
+
+11
+00:00:46,755 --> 00:00:53,105
+Rafael: Obrigado por me contar. Vamos procurar atendimento? Eu posso ir com você.
+
+12
+00:00:53,355 --> 00:00:54,961
+Marcelo: E se eu piorar antes?
+
+13
+00:00:55,341 --> 00:01:05,184
+Rafael: Se você não conseguir se manter em segurança, a gente procura uma emergência ou liga pro Samu, cento e noventa e dois. Eu fico com você até chegar ajuda.
+
+14
+00:01:05,394 --> 00:01:07,545
+Marcelo: E pra conversar quando eu precisar?
+
+15
+00:01:07,865 --> 00:01:19,730
+Rafael: O CVV atende no cento e oitenta e oito, de graça, dia e noite. É apoio emocional; não substitui emergência. E vamos organizar seu acompanhamento com a equipe.
+
+16
+00:01:19,980 --> 00:01:22,313
+Marcelo: Você pode ficar aqui mais um pouco?
+
+17
+00:01:22,693 --> 00:01:23,502
+Rafael: Posso.
+
+18
+00:01:23,712 --> 00:01:25,560
+Marcelo: Ainda não sei falar tudo.
+
+19
+00:01:25,880 --> 00:01:29,908
+Rafael: Não precisa falar tudo de uma vez. Eu tô aqui.
+
+20
+00:01:31,008 --> 00:01:34,252
+Rafael: ONEMA SAÚDE.... ONEMA PRIME.

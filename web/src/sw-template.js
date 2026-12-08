@@ -27,7 +27,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/')) return; // rede apenas, sem cache
+  // /api: rede apenas, sem cache (inclui a mídia das campanhas mensais, que expira na virada do mês).
+  if (url.pathname.startsWith('/api/')) return;
   if (req.mode === 'navigate') {
     // Rede primeiro; sem conexão, entrega o app shell (que exibe o aviso de indisponibilidade).
     event.respondWith(fetch(req).catch(() => caches.match('/', { cacheName: CACHE })));

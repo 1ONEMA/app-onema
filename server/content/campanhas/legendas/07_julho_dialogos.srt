@@ -1,0 +1,63 @@
+1
+00:00:02,100 --> 00:00:08,004
+Carlos: Você consegue entender essa carteira de vacinação? Eu olho e não sei o que tá faltando.
+
+2
+00:00:08,214 --> 00:00:11,536
+Enfermeira Renata: Vamos conferir juntos. O senhor vai viajar?
+
+3
+00:00:11,856 --> 00:00:19,397
+Carlos: Vou conhecer minha neta. Até comprei um brinquedo... mas fiquei pensando que eu cuido da mala melhor do que cuido de mim.
+
+4
+00:00:19,837 --> 00:00:21,819
+Enfermeira Renata: O que tá preocupando o senhor?
+
+5
+00:00:22,199 --> 00:00:28,230
+Carlos: Hepatite. Nunca fiz teste. Se eu não sinto nada, precisa?
+
+6
+00:00:28,440 --> 00:00:36,450
+Enfermeira Renata: Algumas hepatites podem evoluir sem sintomas. Vamos conversar sobre sua história e ver a testagem pra hepatites B e C.
+
+7
+00:00:36,770 --> 00:00:38,912
+Carlos: E vacina, tem pras duas?
+
+8
+00:00:39,162 --> 00:00:45,049
+Enfermeira Renata: Pra hepatite B, sim. Vamos conferir a sua. Pra hepatite C, não existe vacina.
+
+9
+00:00:45,429 --> 00:00:50,402
+Carlos: Eu compartilho alicate em casa. Isso também entra nessa conversa?
+
+10
+00:00:50,612 --> 00:00:56,521
+Enfermeira Renata: Entra. Não compartilhe objetos que possam ter contato com sangue, como alicates e lâminas.
+
+11
+00:00:56,841 --> 00:00:59,178
+Carlos: E se algum teste vier reagente?
+
+12
+00:00:59,428 --> 00:01:07,019
+Enfermeira Renata: A gente orienta a confirmação e organiza o acompanhamento. Antes de ir, vamos combinar como o senhor recebe os resultados.
+
+13
+00:01:07,399 --> 00:01:11,209
+Carlos: Obrigado. Quero levar essa orientação comigo.
+
+14
+00:01:11,419 --> 00:01:13,559
+Enfermeira Renata: Junto do brinquedo da sua neta?
+
+15
+00:01:13,879 --> 00:01:18,108
+Carlos: Pois é. Eu tenho muita coisa pra viver com ela ainda.
+
+16
+00:01:19,208 --> 00:01:22,451
+Carlos: ONEMA SAÚDE.... ONEMA PRIME.

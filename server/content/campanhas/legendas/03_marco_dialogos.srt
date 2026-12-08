@@ -1,0 +1,63 @@
+1
+00:00:02,100 --> 00:00:03,448
+Lúcia: Eu quase não vim.
+
+2
+00:00:03,658 --> 00:00:06,790
+Enfermeiro Daniel: O que tornou difícil chegar até aqui, Lúcia?
+
+3
+00:00:07,110 --> 00:00:14,271
+Lúcia: Trabalho, casa... sempre alguém precisando de alguma coisa. Quando vi, já tinha passado tanto tempo que fiquei com vergonha.
+
+4
+00:00:14,711 --> 00:00:19,742
+Enfermeiro Daniel: Você não precisa se desculpar. Vamos olhar pro que você precisa agora.
+
+5
+00:00:20,122 --> 00:00:24,828
+Lúcia: Eu nem lembro do meu último preventivo. E, como não sinto dor... fui deixando.
+
+6
+00:00:25,268 --> 00:00:31,072
+Enfermeiro Daniel: Não sentir dor não substitui o acompanhamento. Você trouxe algum exame anterior?
+
+7
+00:00:31,392 --> 00:00:35,024
+Lúcia: Trouxe esses. Estavam dobrados no fundo da mochila.
+
+8
+00:00:35,274 --> 00:00:42,024
+Enfermeiro Daniel: A gente confere seu histórico e vê qual rastreamento do colo do útero tá indicado, qual exame e quando repetir.
+
+9
+00:00:42,404 --> 00:00:45,037
+Lúcia: Eu posso perguntar como é feito antes?
+
+10
+00:00:45,247 --> 00:00:52,218
+Enfermeiro Daniel: Pode, sim. E podemos conferir a vacinação contra o HPV, conforme a indicação pra você.
+
+11
+00:00:52,538 --> 00:00:56,188
+Lúcia: Se aparecer um sangramento diferente, eu espero o exame?
+
+12
+00:00:56,438 --> 00:01:06,057
+Enfermeiro Daniel: Não. Sangramento fora do esperado, inclusive depois de uma relação, precisa de avaliação. Não espere a próxima campanha.
+
+13
+00:01:06,437 --> 00:01:09,081
+Lúcia: Tá. E como eu recebo o resultado?
+
+14
+00:01:09,291 --> 00:01:12,671
+Enfermeiro Daniel: Vamos combinar isso e o retorno antes de você sair.
+
+15
+00:01:12,991 --> 00:01:16,291
+Lúcia: Hoje eu não vou deixar esse papel esquecido na mochila.
+
+16
+00:01:17,391 --> 00:01:19,994
+Lúcia: ONEMA SAÚDE.... ONEMA PRIME.
