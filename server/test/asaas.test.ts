@@ -62,7 +62,7 @@ describe('Asaas — pedidos de cuidado', () => {
     const r = await c.post(`/api/care/requests/${req.id}/checkout`, { ...body, payerCpf: CPF }, true);
     expect(r.body).toMatchObject({ paid: false, pending: true, paymentUrl: expect.stringContaining('asaas.com') });
     expect(fake.customers[0]).toMatchObject({ cpfCnpj: '52998224725', externalReference: expect.any(String) });
-    expect(fake.payments[0]).toMatchObject({ billingType: 'UNDEFINED', value: req.quote.totalCents / 100, externalReference: `care:${r.body.order.id}`, dueDate: todaySP() });
+    expect(fake.payments[0]).toMatchObject({ billingType: 'PIX', value: req.quote.totalCents / 100, externalReference: `care:${r.body.order.id}`, dueDate: todaySP() });
     // CPF não fica guardado na ONEMA; só o id do cliente no Asaas
     const u = await one<any>('SELECT * FROM users WHERE email = ?', emailOf('paciente'));
     expect(u.asaas_customer_id).toBe('cus_1');

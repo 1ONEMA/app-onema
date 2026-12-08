@@ -9,7 +9,8 @@ import { getPayment } from '../../lib/asaas.ts';
 import { config } from '../../config.ts';
 import { nowIso } from '../../lib/util.ts';
 import { careEvent } from '../payments/asaas-webhook.ts';
-import { payoutAlerts, reconcileTransfers } from './payouts.ts';
+import { payoutAlerts, payoutScheduleAlerts, reconcileTransfers } from './payouts.ts';
+import { autoIssueInvoices, reconcileInvoices } from '../fiscal/nfse.ts';
 
 const PAID = new Set(['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH']);
 
@@ -35,8 +36,10 @@ export async function reconcileCarePayments(correlationId: string | null) {
 export async function runFinanceJobs(correlationId: string | null = null) {
   const payments = await reconcileCarePayments(correlationId);
   const transfers = await reconcileTransfers(correlationId);
-  const alerts = await payoutAlerts();
+  const alerts = (await payoutAlerts()) + (await payoutScheduleAlerts());
+  const invoices = await reconcileInvoices(correlationId);
+  const nfse = await autoIssueInvoices(correlationId);
   await run(`INSERT INTO system_settings (key, value, created_at) VALUES ('finance_last_run', ?, ?) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
     nowIso(), nowIso());
-  return { payments, transfers, alerts };
+  return { payments, transfers, alerts, invoices, nfse };
 }

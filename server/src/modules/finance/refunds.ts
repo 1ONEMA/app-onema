@@ -9,7 +9,7 @@
 import { config } from '../../config.ts';
 import { all, one, run, tx } from '../../db/db.ts';
 import { audit } from '../../lib/audit.ts';
-import { refundPayment } from '../../lib/asaas.ts';
+import { refundOrderPayment } from '../../lib/asaas.ts';
 import { AppError, conflict, notFound, unprocessable } from '../../lib/errors.ts';
 import { brl, nowIso, randomToken, uid } from '../../lib/util.ts';
 import { notify, receipt } from '../prime/core.ts';
@@ -53,6 +53,7 @@ export async function requestRefund(orderId: string, actorId: string, reason: st
     if (!o) throw notFound('Pedido não encontrado.');
     if (!opts.byStaff && o.patient_id !== actorId) throw notFound('Pedido não encontrado.');
     if (o.status !== 'PAID') throw conflict('NOT_REFUNDABLE', 'Somente pedidos pagos podem ser reembolsados.');
+    if (o.provider === 'CORTESIA') throw conflict('COURTESY_NOT_REFUNDABLE', 'Atendimento em cortesia: não houve pagamento a reembolsar.');
     if (o.contested_at) throw conflict('ORDER_CONTESTED', 'Este pagamento está em contestação no cartão; o reembolso segue pelo processo da contestação.');
     if (await one(`SELECT 1 AS ok FROM care_refunds WHERE order_id = ? AND status NOT IN ('RECUSADO','FALHA','DEVOLVIDO')`, orderId)) throw conflict('REFUND_IN_PROGRESS', 'Já existe um pedido de reembolso em andamento.');
     const c = await refundCalc(orderId);
@@ -108,7 +109,7 @@ async function executeRefund(id: string, actorId: string | null, correlationId: 
   const now = nowIso();
   if (o.provider === 'ASAAS' && o.provider_ref) {
     try {
-      await refundPayment(o.provider_ref, `Reembolso ONEMA ${f.protocol}`, full ? undefined : f.amount_cents);
+      await refundOrderPayment(o, `Reembolso ONEMA ${f.protocol}`, full ? undefined : f.amount_cents);
     } catch (e: any) {
       if (e instanceof AppError && e.code === 'PAYMENT_PROVIDER_UNAVAILABLE') {
         // Sem resposta: o Asaas pode ter processado. Trata como solicitado; o webhook confirma ou o Financeiro confere no painel.

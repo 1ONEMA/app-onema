@@ -16,7 +16,7 @@ export function AsaasNotice({ error, cpf, setCpf }: { error: ApiError | null; cp
   return (
     <div className="asaas-box">
       <div className="row"><span className="nav-shield" aria-hidden><IconShield size={18} /></span>
-        <p className="mb0"><strong>Pagamento seguro pelo Asaas.</strong> Você escolhe Pix, boleto ou cartão na página do Asaas. Os dados do cartão não passam pela ONEMA.</p></div>
+        <p className="mb0"><strong>Pagamento seguro pelo Asaas.</strong> Você conclui o pagamento na página segura do Asaas. Os dados do cartão não passam pela ONEMA.</p></div>
       {askCpf && (
         <Field label="CPF de quem vai pagar" hint="Exigido pelo Asaas para emitir a cobrança. Pedimos só uma vez e não guardamos o número na ONEMA." error={fieldError(error, 'payerCpf')}>
           <input type="text" inputMode="numeric" autoComplete="off" value={cpf} onChange={(e) => setCpf(e.target.value)} placeholder="000.000.000-00" />

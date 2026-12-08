@@ -1956,4 +1956,202 @@ CREATE TABLE campaign_releases (
   CHECK (month = CAST(substring(period FROM 6 FOR 2) AS INTEGER))
 );
 ` },
+  { name: '035_voucher_checkout', sql: `
+-- 035: ONEMA-INT-001 v1.1 (02/12/2026) — piloto Asaas, checkout por modalidade, ONEMA Voucher e comprovante de cortesia.
+-- Piloto: com chave de produção, só contas desta lista recebem cobrança real (as demais não são cobradas).
+CREATE TABLE payment_pilot_users (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  note TEXT,
+  added_by TEXT REFERENCES users(id),
+  added_at TEXT NOT NULL
+);
+-- Tarifas por modalidade (versionadas: cada alteração é uma nova versão com autor e vigência; a anterior fica no histórico).
+CREATE TABLE payment_fee_tables (
+  id TEXT PRIMARY KEY,
+  version INTEGER NOT NULL UNIQUE,
+  pix_enabled INTEGER NOT NULL DEFAULT 1,
+  boleto_enabled INTEGER NOT NULL DEFAULT 1,
+  credit_enabled INTEGER NOT NULL DEFAULT 0,
+  credit_max_installments INTEGER NOT NULL DEFAULT 6 CHECK (credit_max_installments BETWEEN 1 AND 6),
+  credit_bands_json TEXT NOT NULL DEFAULT '[]',
+  debit_enabled INTEGER NOT NULL DEFAULT 0,
+  debit_fixed_cents INTEGER NOT NULL DEFAULT 0,
+  debit_bps INTEGER NOT NULL DEFAULT 0,
+  min_charge_cents INTEGER NOT NULL DEFAULT 500,
+  valid_from TEXT NOT NULL,
+  note TEXT,
+  created_by TEXT REFERENCES users(id),
+  created_at TEXT NOT NULL
+);
+INSERT INTO payment_fee_tables (id, version, valid_from, note, created_at)
+  VALUES ('fee-v1', 1, '2026-12-01T00:00:00.000Z', 'Inicial: Pix e boleto sem acréscimo. Cartão bloqueado até o RT cadastrar as tarifas.', '2026-12-01T00:00:00.000Z');
+
+-- ONEMA Voucher: concessão individual pelo RT/CEO, antes da cobrança.
+CREATE SEQUENCE voucher_seq START 1;
+CREATE TABLE vouchers (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  beneficiary_id TEXT NOT NULL REFERENCES users(id),
+  responsible_id TEXT REFERENCES users(id),
+  item_code TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('PERCENTUAL','VALOR_FIXO','CORTESIA_INTEGRAL')),
+  value INTEGER NOT NULL CHECK (value >= 0),
+  valid_from TEXT NOT NULL,
+  valid_to TEXT NOT NULL,
+  max_uses INTEGER NOT NULL DEFAULT 1 CHECK (max_uses BETWEEN 1 AND 50),
+  reason_category TEXT NOT NULL,
+  reason_text TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('ATIVO','RESERVADO','UTILIZADO','EXPIRADO','REVOGADO')),
+  subsidy_confirmed INTEGER NOT NULL DEFAULT 0,
+  preview_json TEXT,
+  created_by TEXT NOT NULL REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  CHECK (valid_to >= valid_from)
+);
+CREATE INDEX ix_vouchers_beneficiary ON vouchers(beneficiary_id, status);
+CREATE INDEX ix_vouchers_responsible ON vouchers(responsible_id, status) WHERE responsible_id IS NOT NULL;
+-- Uso por pedido (reserva atômica): um voucher por pedido, nunca dois pedidos acima do limite de usos.
+CREATE TABLE voucher_redemptions (
+  id TEXT PRIMARY KEY,
+  voucher_id TEXT NOT NULL REFERENCES vouchers(id),
+  order_id TEXT NOT NULL UNIQUE REFERENCES service_orders(id),
+  discount_cents INTEGER NOT NULL,
+  subsidy_cents INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL CHECK (status IN ('RESERVED','USED','RELEASED')),
+  release_reason TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX ix_voucher_redemptions_voucher ON voucher_redemptions(voucher_id, status);
+-- Histórico de alterações (autor, data e o que mudou).
+CREATE TABLE voucher_events (
+  id TEXT PRIMARY KEY,
+  voucher_id TEXT NOT NULL REFERENCES vouchers(id),
+  action TEXT NOT NULL,
+  actor_id TEXT REFERENCES users(id),
+  order_id TEXT,
+  meta_json TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX ix_voucher_events_voucher ON voucher_events(voucher_id, created_at);
+
+-- Valores congelados na confirmação do pedido (modalidade, parcelas, acréscimo de cartão, voucher e subsídio).
+ALTER TABLE service_orders ADD COLUMN payment_modality TEXT;
+ALTER TABLE service_orders ADD COLUMN installments INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE service_orders ADD COLUMN net_commercial_cents INTEGER;
+ALTER TABLE service_orders ADD COLUMN card_fee_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE service_orders ADD COLUMN fee_table_version INTEGER;
+ALTER TABLE service_orders ADD COLUMN voucher_id TEXT REFERENCES vouchers(id);
+ALTER TABLE service_orders ADD COLUMN voucher_discount_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE service_orders ADD COLUMN subsidy_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE service_orders ADD COLUMN provider_installment_ref TEXT;
+-- Cortesia integral: liberação sem cobrança (nunca registrada como pagamento recebido).
+ALTER TABLE service_orders ADD COLUMN courtesy_authorized_at TEXT;
+
+-- Documentos do titular na Carteira Digital (comprovante de cortesia; NFS-e fica em fluxo próprio).
+CREATE TABLE doc_counters (
+  prefix TEXT PRIMARY KEY,
+  last INTEGER NOT NULL
+);
+CREATE TABLE patient_documents (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK (kind IN ('COMPROVANTE_CORTESIA')),
+  number TEXT NOT NULL UNIQUE,
+  order_id TEXT NOT NULL REFERENCES service_orders(id),
+  owner_id TEXT NOT NULL REFERENCES users(id),
+  data_json TEXT NOT NULL,
+  issued_at TEXT NOT NULL,
+  email_to TEXT,
+  email_sent_at TEXT,
+  resend_count INTEGER NOT NULL DEFAULT 0,
+  last_resent_at TEXT,
+  UNIQUE (kind, order_id)
+);
+CREATE INDEX ix_patient_documents_owner ON patient_documents(owner_id, issued_at);
+` },
+  { name: '036_repasse_nfse', sql: `
+-- 036: ONEMA-INT-001 v1.1 (02/12/2026) — prazo de repasse em dias úteis e NFS-e pelo Asaas.
+-- Repasse: D0 = dia (São Paulo) em que conclusão e validação estão satisfeitas; previsão D+2 úteis;
+-- limite D+2 (D0 seg–qua) ou D+4 úteis (qui–dom). Previsão revisada quando há falha ou saldo insuficiente.
+ALTER TABLE payout_entries ADD COLUMN d0_date TEXT;
+ALTER TABLE payout_entries ADD COLUMN forecast_date TEXT;
+ALTER TABLE payout_entries ADD COLUMN limit_date TEXT;
+ALTER TABLE payout_entries ADD COLUMN revised_forecast_date TEXT;
+ALTER TABLE payout_entries ADD COLUMN processing_at TEXT;
+
+-- Perfis fiscais versionados (configuração registrada no Asaas; não é carga tributária efetiva).
+CREATE TABLE fiscal_profiles (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL CHECK (code IN ('ENFERMAGEM','PLATAFORMA_DIGITAL')),
+  version INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  national_code TEXT NOT NULL,
+  informed_code TEXT NOT NULL,
+  nbs TEXT NOT NULL,
+  iss_rate_bp INTEGER NOT NULL,
+  municipal_service_id TEXT,
+  asaas_default INTEGER NOT NULL DEFAULT 0,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  UNIQUE (code, version)
+);
+-- Associação CAT → perfil fiscal (versionada; CAT nunca é código tributário). blocked = sem emissão automática.
+CREATE TABLE fiscal_cat_mappings (
+  id TEXT PRIMARY KEY,
+  version INTEGER NOT NULL,
+  item_prefix TEXT NOT NULL,
+  profile_code TEXT,
+  blocked INTEGER NOT NULL DEFAULT 0,
+  note TEXT,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_by TEXT REFERENCES users(id),
+  created_at TEXT NOT NULL,
+  UNIQUE (version, item_prefix)
+);
+-- Uma NFS-e por pedido (idempotência): nunca uma por parcela, nunca para cortesia.
+CREATE TABLE fiscal_invoices (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL UNIQUE REFERENCES service_orders(id),
+  patient_id TEXT NOT NULL REFERENCES users(id),
+  profile_id TEXT NOT NULL REFERENCES fiscal_profiles(id),
+  mapping_version INTEGER NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('SOLICITADA','AGENDADA','SINCRONIZADA','AUTORIZADA','ERRO','CANCELAMENTO_EM_PROCESSAMENTO','CANCELADA','CANCELAMENTO_NEGADO','ENVIO_INCERTO')),
+  asaas_invoice_id TEXT UNIQUE,
+  asaas_payment_id TEXT,
+  value_cents INTEGER NOT NULL,
+  service_description TEXT NOT NULL,
+  competence_date TEXT NOT NULL,
+  number TEXT,
+  validation_code TEXT,
+  pdf_url TEXT,
+  xml_url TEXT,
+  error TEXT,
+  review_note TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  requested_by TEXT REFERENCES users(id),
+  authorized_at TEXT,
+  last_resend_at TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX ix_fiscal_invoices_patient ON fiscal_invoices(patient_id);
+CREATE INDEX ix_fiscal_invoices_status ON fiscal_invoices(status);
+ALTER TABLE fiscal_profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fiscal_cat_mappings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE fiscal_invoices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE asaas_webhook_events ADD COLUMN IF NOT EXISTS invoice_id TEXT;
+-- Versão 1 (configuração registrada no Asaas em 02/12/2026; ONEMA-INT-001 doc. 06).
+INSERT INTO fiscal_profiles (id, code, version, name, national_code, informed_code, nbs, iss_rate_bp, asaas_default, created_at) VALUES
+  ('fp-enfermagem-v1', 'ENFERMAGEM', 1, 'Enfermagem', '040601', '04.06.01', '1.2301.91.00', 200, 1, '2026-12-02T12:00:00.000Z'),
+  ('fp-plataforma-v1', 'PLATAFORMA_DIGITAL', 1, 'Plataforma digital', '010301', '01.03.01', '1.1506.21.00', 290, 0, '2026-12-02T12:00:00.000Z');
+INSERT INTO fiscal_cat_mappings (id, version, item_prefix, profile_code, blocked, note, created_at) VALUES
+  ('fm-v1-cat01', 1, 'CAT-01', 'ENFERMAGEM', 0, 'Avaliação de enfermagem', '2026-12-02T12:00:00.000Z'),
+  ('fm-v1-cat02', 1, 'CAT-02', 'ENFERMAGEM', 0, 'Curativos (CAT-02A/B)', '2026-12-02T12:00:00.000Z'),
+  ('fm-v1-cat03', 1, 'CAT-03', 'ENFERMAGEM', 0, 'Medicamentos', '2026-12-02T12:00:00.000Z'),
+  ('fm-v1-cat', 1, 'CAT-', 'ENFERMAGEM', 0, 'Demais CAT assistenciais (dispositivos, respiratórios, monitoramento, orientação e programas), se a natureza for validada', '2026-12-02T12:00:00.000Z'),
+  ('fm-v1-prime', 1, 'PRIME', NULL, 1, 'PRIME bloqueado para emissão automática até classificação específica', '2026-12-02T12:00:00.000Z'),
+  ('fm-v1-one', 1, 'ONE', NULL, 1, 'ONE (curso) bloqueado para emissão automática até classificação específica', '2026-12-02T12:00:00.000Z');
+` },
 ];

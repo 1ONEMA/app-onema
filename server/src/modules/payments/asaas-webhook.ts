@@ -17,6 +17,7 @@ import { applyPaymentEvent as applyAcademyEvent } from '../academy/routes.ts';
 import { confirmCycle, cycleById, notify, paramsById } from '../prime/core.ts';
 import { applyTransferStatus, notifyRole, openChargeback } from '../finance/payouts.ts';
 import { confirmRefund } from '../finance/refunds.ts';
+import { applyInvoiceStatus, flagInvoiceForReview } from '../fiscal/nfse.ts';
 
 const PAID = new Set(['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED']);
 // Vencida (OVERDUE) ainda pode ser paga: só pausa o PRIME. Cobrança removida (DELETED) encerra o pedido.
@@ -27,9 +28,21 @@ const CHARGEBACK = new Set(['PAYMENT_CHARGEBACK_REQUESTED', 'PAYMENT_CHARGEBACK_
 const minimal = (b: any) => JSON.stringify({
   event: b?.event, dateCreated: b?.dateCreated,
   payment: b?.payment ? { id: b.payment.id, status: b.payment.status, value: b.payment.value, netValue: b.payment.netValue, billingType: b.payment.billingType, externalReference: b.payment.externalReference } : undefined,
+  invoice: b?.invoice ? { id: b.invoice.id, status: b.invoice.status, number: b.invoice.number, value: b.invoice.value, externalReference: b.invoice.externalReference, statusDescription: b.invoice.statusDescription } : undefined,
   transfer: b?.transfer ? { id: b.transfer.id, status: b.transfer.status, value: b.transfer.value, transferFee: b.transfer.transferFee, failReason: b.transfer.failReason, externalReference: b.transfer.externalReference } : undefined,
 });
 const cents = (v: unknown) => Math.round(Number(v) * 100);
+/** A cobrança do evento pertence ao pedido? (cartão parcelado: cada parcela tem id próprio, ligado por `installment`). */
+const matchesOrder = (o: any, p: any) => !!o && (o.provider_ref === String(p.id) || (!!o.provider_installment_ref && String(p.installment ?? '') === o.provider_installment_ref));
+/** Valor esperado no evento: total do pedido, ou o valor de uma parcela (arredondamento do Asaas: piso ou teto). */
+const valueMatches = (o: any, p: any) => {
+  const v = cents(p.value);
+  if (o.provider_installment_ref && (o.installments ?? 1) > 1) {
+    const base = Math.floor(o.final_price_cents / o.installments);
+    return v === base || v === base + 1 || v === o.final_price_cents;
+  }
+  return v === o.final_price_cents;
+};
 /** Situação da cobrança no Asaas (PENDING, OVERDUE, RECEIVED...). */
 const paymentStatus = (p: any) => String(p?.status ?? '');
 
@@ -42,17 +55,24 @@ export async function handleAsaasEvent(body: any, correlationId: string | null):
   return await tx(async () => {
     if (await one('SELECT 1 AS ok FROM asaas_webhook_events WHERE event_id = ?', eventId)) return 'DUPLICADO';
     let outcome = 'IGNORADO';
-    if (body?.transfer && event.startsWith('TRANSFER_')) {
+    if (body?.invoice && event.startsWith('INVOICE_')) {
+      outcome = `NFSE_${(await applyInvoiceStatus(body.invoice, correlationId)) ?? 'NAO_ENCONTRADA'}`;
+    } else if (body?.transfer && event.startsWith('TRANSFER_')) {
       outcome = `REPASSE_${(await applyTransferStatus(body.transfer, correlationId)) ?? 'NAO_ENCONTRADO'}`;
     } else if (p && CHARGEBACK.has(event)) {
       const ref = String(p.externalReference ?? '');
-      const o = ref.startsWith('care:') ? await one<any>('SELECT id, provider_ref FROM service_orders WHERE id = ?', ref.slice(5)) : null;
-      outcome = o && o.provider_ref === String(p.id) ? await openChargeback(o.id, event, correlationId) : 'CHARGEBACK_SEM_PEDIDO';
+      const o = ref.startsWith('care:') ? await one<any>('SELECT id, provider_ref, provider_installment_ref FROM service_orders WHERE id = ?', ref.slice(5)) : null;
+      outcome = matchesOrder(o, p) ? await openChargeback(o.id, event, correlationId) : 'CHARGEBACK_SEM_PEDIDO';
+      if (matchesOrder(o, p)) await flagInvoiceForReview(o.id, `Contestação do pagamento (${event}).`, correlationId);
       if (!o) await audit({ actorId: null, action: 'CHARGEBACK_UNMATCHED', subjectType: 'webhook', correlationId, meta: { event, payment: String(p.id) } });
     } else if (p && (PAID.has(event) || FAILED.has(event) || REFUNDED.has(event))) {
       const ref = String(p.externalReference ?? '');
       const kind = PAID.has(event) ? 'CONFIRMED' : REFUNDED.has(event) ? 'REFUNDED' : 'DECLINED';
-      if (ref.startsWith('care:')) outcome = await careEvent(ref.slice(5), p, kind, correlationId, event);
+      if (ref.startsWith('care:')) {
+        outcome = await careEvent(ref.slice(5), p, kind, correlationId, event);
+        // Estorno não cancela NFS-e automaticamente: só marca para revisão financeira/fiscal.
+        if (kind === 'REFUNDED' && outcome !== 'PEDIDO_NAO_ENCONTRADO') await flagInvoiceForReview(ref.slice(5), `Estorno do pagamento (${event}).`, correlationId);
+      }
       else if (event === 'PAYMENT_PARTIALLY_REFUNDED') {
         outcome = 'ESTORNO_PARCIAL_EXTERNO';
         await audit({ actorId: null, action: 'PARTIAL_REFUND_OUTSIDE_APP', subjectType: 'webhook', correlationId, meta: { payment: String(p.id) } });
@@ -61,14 +81,14 @@ export async function handleAsaasEvent(body: any, correlationId: string | null):
       else outcome = 'SEM_REFERENCIA';
     }
     await run('INSERT INTO asaas_webhook_events (event_id, event, payment_id, outcome, received_at, payload_json) VALUES (?,?,?,?,?,?)',
-      eventId, event, p?.id ?? body?.transfer?.id ?? null, outcome, nowIso(), minimal(body));
+      eventId, event, p?.id ?? body?.transfer?.id ?? body?.invoice?.id ?? null, outcome, nowIso(), minimal(body));
     return outcome;
   });
 }
 
 export async function careEvent(orderId: string, p: any, kind: string, correlationId: string | null, event = '') {
   const o = await one<any>('SELECT * FROM service_orders WHERE id = ?', orderId);
-  if (!o || o.provider_ref !== String(p.id)) return 'PEDIDO_NAO_ENCONTRADO';
+  if (!matchesOrder(o, p)) return 'PEDIDO_NAO_ENCONTRADO';
   if (kind === 'REFUNDED') {
     // Devolução pedida pela ONEMA: confirma o "dinheiro devolvido". Feita direto no painel do Asaas: registra e alerta.
     if (await one(`SELECT 1 AS ok FROM care_refunds WHERE order_id = ? AND status = 'DEVOLUCAO_SOLICITADA'`, orderId)) return await confirmRefund(orderId, null, `asaas_${p.id}_REFUNDED`, correlationId);
@@ -78,7 +98,7 @@ export async function careEvent(orderId: string, p: any, kind: string, correlati
       return 'ESTORNO_PARCIAL_EXTERNO';
     }
   }
-  if (kind === 'CONFIRMED' && p.netValue != null && p.value != null) {
+  if (kind === 'CONFIRMED' && p.netValue != null && p.value != null && !o.provider_installment_ref) {
     await run('UPDATE service_orders SET provider_fee_cents = ?, provider_net_cents = ? WHERE id = ?', cents(p.value) - cents(p.netValue), cents(p.netValue), o.id);
   }
   if (kind === 'DECLINED' && paymentStatus(p) === 'OVERDUE') return 'PEDIDO_VENCIDO_AGUARDANDO';
@@ -87,7 +107,7 @@ export async function careEvent(orderId: string, p: any, kind: string, correlati
     await audit({ actorId: null, action: 'PAYMENT_AFTER_CANCEL', subjectType: 'service_order', subjectId: o.id, correlationId, meta: { asaasPayment: String(p.id) } });
     return 'PAGO_APOS_CANCELAMENTO';
   }
-  if (kind === 'CONFIRMED' && cents(p.value) !== o.final_price_cents) {
+  if (kind === 'CONFIRMED' && !valueMatches(o, p)) {
     await audit({ actorId: null, action: 'PAYMENT_VALUE_MISMATCH', subjectType: 'service_order', subjectId: o.id, correlationId, meta: { paid: cents(p.value), expected: o.final_price_cents } });
     return 'VALOR_DIVERGENTE';
   }

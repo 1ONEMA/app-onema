@@ -35,6 +35,21 @@
     Cross-Origin-Opener-Policy = "same-origin"
     Cross-Origin-Resource-Policy = "same-origin"
     X-Permitted-Cross-Domain-Policies = "none"
+
+# Áreas privadas fora dos buscadores (o site público pode ser indexado).
+[[headers]]
+  for = "/api/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/admin/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/relatorio/*"
+  [headers.values]
     X-Robots-Tag = "noindex, nofollow"
 
 [[headers]]

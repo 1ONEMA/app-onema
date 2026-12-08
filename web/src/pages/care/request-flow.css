@@ -10,3 +10,7 @@
 }
 .flow .address-grid { min-width: 0; }
 .flow .address-grid > legend.h-sub { padding: 0; }
+
+/* Checkout por modalidade (ONEMA-INT-001 v1.1) */
+.radio-list label.disabled { opacity: .6; cursor: not-allowed; }
+.radio-list select { display: block; width: 100%; max-width: 360px; }

@@ -12,11 +12,12 @@
 import { config } from '../../config.ts';
 import { all, one, run, tx } from '../../db/db.ts';
 import { audit } from '../../lib/audit.ts';
-import { createPixTransfer, findTransferByReference, getPayment, getTransfer, transfersMode } from '../../lib/asaas.ts';
+import { createPixTransfer, findTransferByReference, getBalanceCents, getPayment, getTransfer, transfersMode } from '../../lib/asaas.ts';
 import { AppError, conflict, forbidden, notFound, unprocessable } from '../../lib/errors.ts';
 import { openField } from '../../lib/security.ts';
 import { brl, nowIso, uid } from '../../lib/util.ts';
 import { notify } from '../prime/core.ts';
+import { addBusinessDays, dateSP, nextBusinessDay, payoutSchedule } from '../../lib/business-days.ts';
 
 export const PAYOUT_LABEL: Record<string, string> = {
   RESERVADO: 'Reservado (atendimento não concluído)', A_LIQUIDAR: 'Concluído — aguardando validação', VALIDADO: 'Validado — aguardando autorização',
@@ -24,6 +25,13 @@ export const PAYOUT_LABEL: Record<string, string> = {
   FALHA: 'Falha no repasse', SALDO_INSUFICIENTE: 'Saldo insuficiente', ENVIO_INCERTO: 'Envio em verificação', BLOQUEADO: 'Bloqueado (contestação)', CANCELADO: 'Cancelado',
 };
 const HOUR = 3600_000;
+export const brDate = (d: string | null | undefined) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—');
+/** Etapa mostrada à especialista (ONEMA-INT-001 doc. 05): programado → em processamento → pago. */
+export const payoutStage = (status: string): 'AGUARDANDO_VALIDACAO' | 'PROGRAMADO' | 'EM_PROCESSAMENTO' | 'PAGO' | 'EM_TRATAMENTO' | 'CANCELADO' =>
+  ['RESERVADO', 'A_LIQUIDAR'].includes(status) ? 'AGUARDANDO_VALIDACAO'
+    : ['VALIDADO', 'PROGRAMADO'].includes(status) ? 'PROGRAMADO'
+      : ['ENVIADO', 'ENVIO_INCERTO'].includes(status) ? 'EM_PROCESSAMENTO'
+        : status === 'CONFIRMADO' ? 'PAGO' : ['CANCELADO', 'RECUSADO'].includes(status) ? 'CANCELADO' : 'EM_TRATAMENTO';
 const addHours = (iso: string, h: number) => new Date(new Date(iso).getTime() + h * HOUR).toISOString();
 export const maskPixKey = (key: string, type: string) => {
   if (type === 'CPF') return `***.${key.slice(3, 6)}.${key.slice(6, 9)}-**`;
@@ -92,9 +100,13 @@ export async function validatePayout(id: string, actorId: string, approve: boole
     if (approve) {
       const blockers = await payoutBlockers(p);
       if (blockers.length) throw unprocessable('PAYOUT_BLOCKED', `Não é possível validar: ${blockers.join(' ')}`, blockers);
-      await run(`UPDATE payout_entries SET status = 'VALIDADO', gross_cents = amount_cents, validated_by = ?, validated_at = ?, validation_note = ?, due_at = ?, updated_at = ? WHERE id = ?`,
-        actorId, now, note, addHours(now, 48), now, id);
-      await notifyRole(['FINANCEIRO'], 'Repasse validado (D+0)', `Repasse de ${brl(p.amount_cents)} validado. Prazo-alvo de envio: 48 h. Autorize em Central › Financeiro.`);
+      // D0 = dia (São Paulo) em que conclusão e validação estão satisfeitas (ONEMA-INT-001 doc. 05).
+      const done = (await one<any>('SELECT completed_at FROM care_events WHERE id = ?', p.event_id))?.completed_at;
+      const sch = payoutSchedule(dateSP(done && done > now ? done : now));
+      await run(`UPDATE payout_entries SET status = 'VALIDADO', gross_cents = amount_cents, validated_by = ?, validated_at = ?, validation_note = ?, due_at = ?,
+          d0_date = ?, forecast_date = ?, limit_date = ?, revised_forecast_date = NULL, updated_at = ? WHERE id = ?`,
+        actorId, now, note, addHours(now, 48), sch.d0, sch.forecast, sch.limit, now, id);
+      await notifyRole(['FINANCEIRO'], 'Repasse validado (D+0)', `Repasse de ${brl(p.amount_cents)} validado. Previsão ${brDate(sch.forecast)}, limite ${brDate(sch.limit)}. Autorize em Central › Financeiro.`);
     } else {
       if (!note) throw unprocessable('NOTE_REQUIRED', 'Descreva o motivo da recusa.');
       await run(`UPDATE payout_entries SET status = 'RECUSADO', validated_by = ?, validated_at = ?, validation_note = ?, updated_at = ? WHERE id = ?`, actorId, now, note, now, id);
@@ -166,6 +178,10 @@ export async function sendTransfer(id: string, correlationId: string | null): Pr
   if (!claim) return (await one<any>('SELECT status FROM payout_entries WHERE id = ?', id))!.status;
   const { p, dest } = claim;
   try {
+    // Saldo conferido antes do envio (quando o Asaas informa): sem saldo, não tenta e não marca pago.
+    const net = p.amount_cents - (p.withholding_cents ?? 0);
+    const balance = await getBalanceCents().catch(() => null);
+    if (balance != null && balance < net) throw new AppError(422, 'INSUFFICIENT_BALANCE', 'Saldo insuficiente na conta Asaas para esta operação.');
     const t = await createPixTransfer({
       valueCents: p.amount_cents - (p.withholding_cents ?? 0), pixKey: openField(dest.pix_key_sealed), pixKeyType: dest.pix_key_type,
       description: `ONEMA repasse payout:${p.id}`, externalReference: `payout:${p.id}`,
@@ -177,14 +193,16 @@ export async function sendTransfer(id: string, correlationId: string | null): Pr
     const now = nowIso();
     if (e instanceof AppError && e.code === 'INSUFFICIENT_BALANCE') {
       await run(`UPDATE payout_entries SET status = 'SALDO_INSUFICIENTE', failure_reason = ?, updated_at = ? WHERE id = ?`, 'Saldo insuficiente na conta Asaas.', now, id);
-      await notifyRole(['FINANCEIRO', 'ADMIN_PRIME'], 'Repasse bloqueado: saldo insuficiente', `Repasse de ${brl(p.amount_cents)} não foi enviado por saldo insuficiente. Recompor saldo e reenviar em Central › Financeiro.`);
+      const revised = await reviseForecast(id);
+      await notifyRole(['FINANCEIRO', 'ADMIN_PRIME', 'AVALIADOR_RT'], 'Repasse bloqueado: saldo insuficiente', `Repasse de ${brl(p.amount_cents)} não foi enviado por saldo insuficiente (limite ${brDate(p.limit_date)}). Previsão revisada: ${brDate(revised)}. Recompor saldo e reenviar em Central › Financeiro.`);
       await audit({ actorId: null, action: 'PAYOUT_INSUFFICIENT_BALANCE', subjectType: 'payout', subjectId: id, correlationId });
       return 'SALDO_INSUFICIENTE';
     }
     if (e instanceof AppError && e.code === 'PAYMENT_PROVIDER_ERROR') {
       // Recusa explícita do Asaas: nada foi criado.
       await run(`UPDATE payout_entries SET status = 'FALHA', failure_reason = ?, updated_at = ? WHERE id = ?`, e.message.slice(0, 300), now, id);
-      await notifyRole(['FINANCEIRO'], 'Falha no repasse', `O Asaas recusou o repasse de ${brl(p.amount_cents)}: ${e.message.slice(0, 200)}`);
+      const revised = await reviseForecast(id);
+      await notifyRole(['FINANCEIRO', 'AVALIADOR_RT'], 'Falha no repasse', `O Asaas recusou o repasse de ${brl(p.amount_cents)}: ${e.message.slice(0, 200)} Previsão revisada: ${brDate(revised)}.`);
       await audit({ actorId: null, action: 'PAYOUT_TRANSFER_FAILED', subjectType: 'payout', subjectId: id, correlationId });
       return 'FALHA';
     }
@@ -223,7 +241,8 @@ export async function applyTransferStatus(t: any, correlationId: string | null):
       if (p.status === 'CONFIRMADO') return 'CONFIRMADO';
       await run(`UPDATE payout_entries SET status = 'FALHA', transfer_id = ?, transfer_status = ?, failure_reason = ?, updated_at = ? WHERE id = ?`,
         String(t.id), st, String(t.failReason ?? (st === 'CANCELLED' ? 'Transferência cancelada.' : 'Transferência falhou.')).slice(0, 300), now, p.id);
-      await notifyRole(['FINANCEIRO'], 'Falha no repasse', `Uma transferência de ${brl(p.amount_cents)} retornou ${st}. Verifique em Central › Financeiro.`);
+      const revised = await reviseForecast(p.id);
+      await notifyRole(['FINANCEIRO', 'AVALIADOR_RT'], 'Falha no repasse', `Uma transferência de ${brl(p.amount_cents)} retornou ${st}. Previsão revisada: ${brDate(revised)}. Verifique em Central › Financeiro.`);
       await audit({ actorId: null, action: 'PAYOUT_TRANSFER_FAILED', subjectType: 'payout', subjectId: p.id, correlationId, meta: { transfer: String(t.id), status: st } });
       return 'FALHA';
     }
@@ -340,4 +359,39 @@ export async function reconcileTransfers(correlationId: string | null = null) {
     } catch (e: any) { console.warn('[conciliação] repasse', p.id.slice(0, 8), e?.code ?? e?.message); }
   }
   return out;
+}
+
+/** Previsão revisada após falha/saldo insuficiente: próximo dia útil (nunca antes da previsão original). */
+export async function reviseForecast(id: string, today = dateSP()) {
+  const p = await one<any>('SELECT forecast_date FROM payout_entries WHERE id = ?', id);
+  if (!p) return null;
+  let revised = addBusinessDays(today, 1);
+  if (p.forecast_date && p.forecast_date > revised) revised = nextBusinessDay(p.forecast_date);
+  await run('UPDATE payout_entries SET revised_forecast_date = ?, updated_at = ? WHERE id = ?', revised, nowIso(), id);
+  return revised;
+}
+
+/**
+ * Alertas pelo prazo em dias úteis (ONEMA-INT-001 doc. 05), uma vez cada: previsão vencida sem envio (PREV)
+ * e véspera/dia do limite (LIM). Avisam RT e Financeiro antes do vencimento; nada é marcado como pago.
+ */
+export async function payoutScheduleAlerts(today = dateSP()) {
+  const rows = await all<any>(`SELECT id, amount_cents, status, forecast_date, limit_date, revised_forecast_date, alerts_sent FROM payout_entries
+    WHERE status IN ('VALIDADO','PROGRAMADO','FALHA','SALDO_INSUFICIENTE','ENVIO_INCERTO') AND forecast_date IS NOT NULL`);
+  let sent = 0;
+  for (const p of rows) {
+    const tags = String(p.alerts_sent).split(',');
+    const problem = ['FALHA', 'SALDO_INSUFICIENTE', 'ENVIO_INCERTO'].includes(p.status);
+    const eve = addBusinessDays(today, 1) >= p.limit_date && (problem || today >= p.forecast_date);
+    const tag = eve && !tags.includes('LIM') ? 'LIM' : today > p.forecast_date && !tags.includes('PREV') ? 'PREV' : null;
+    if (!tag) continue;
+    const revised = tag === 'LIM' && today >= p.forecast_date ? await reviseForecast(p.id, today) : p.revised_forecast_date;
+    await notifyRole(['FINANCEIRO', 'ADMIN_PRIME', 'AVALIADOR_RT'], tag === 'LIM' ? 'Repasse perto do limite' : 'Repasse com previsão vencida',
+      `Repasse de ${brl(p.amount_cents)} (${PAYOUT_LABEL[p.status]}): previsão ${brDate(p.forecast_date)}, limite ${brDate(p.limit_date)}${revised ? `, previsão revisada ${brDate(revised)}` : ''}.`);
+    // O alerta de limite já cobre a previsão vencida (não repete no dia seguinte).
+    const add = tag === 'LIM' && today >= p.forecast_date ? ['LIM', 'PREV'] : [tag];
+    await run('UPDATE payout_entries SET alerts_sent = ? WHERE id = ?', [p.alerts_sent, ...add].filter(Boolean).join(','), p.id);
+    sent++;
+  }
+  return sent;
 }

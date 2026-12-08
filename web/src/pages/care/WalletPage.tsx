@@ -11,6 +11,7 @@ import { REQ_STATUS } from './OrdersPages';
 import { PatientPlanSection } from '../carteira/CarteiraPages';
 import { MyFollowupCard } from '../lifescore/LifeScorePages';
 import { Panel } from '../../ui/Panel';
+import { MyDocuments } from '../carteira/CourtesyDocument';
 import '../carteira/carteira.css';
 
 const WHEN: Record<string, string> = { AGORA: 'Agora', HOJE: 'Hoje', PROXIMOS_DIAS: 'Nos próximos dias', AGENDAR: 'Data agendada' };
@@ -128,6 +129,7 @@ export function WalletPage() {
       )}
       <MyFollowupCard />
       <Referral />
+      <MyDocuments documents={data.documents ?? []} />
       <section className="surface">
         <h2><IconDoc /> Comprovantes</h2>
         {!data.receipts.length ? <p className="muted">Nenhum comprovante ainda.</p> : (

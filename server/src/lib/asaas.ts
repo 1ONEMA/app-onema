@@ -50,6 +50,7 @@ const reais = (cents: number) => Math.round(cents) / 100;
  * e não é guardado pela ONEMA (minimização, LGPD): guardamos só o id do cliente no Asaas.
  */
 export async function ensureCustomer(userId: string, cpf?: string | null): Promise<string> {
+  await assertRealChargeAllowed(userId);
   const u = (await one<any>('SELECT id, name, email, asaas_customer_id FROM users WHERE id = ?', userId))!;
   if (u.asaas_customer_id) return u.asaas_customer_id;
   if (!cpf) throw unprocessable('CPF_REQUIRED', 'Informe o CPF de quem vai pagar. Ele é exigido pelo serviço de pagamento para emitir a cobrança.');
@@ -61,12 +62,18 @@ export async function ensureCustomer(userId: string, cpf?: string | null): Promi
   return c.id;
 }
 
-export async function createPayment(p: { customer: string; valueCents: number; description: string; externalReference: string; billingType?: string; dueDate?: string }) {
+/**
+ * Cobrança avulsa. `billingType` restringe o meio na página hospedada (PIX, BOLETO, CREDIT_CARD, DEBIT_CARD).
+ * Cartão parcelado: `installmentCount` + `totalValue` (o Asaas cria uma cobrança por parcela, ligadas por `installment`).
+ */
+export async function createPayment(p: { customer: string; valueCents: number; description: string; externalReference: string; billingType?: string; dueDate?: string; installments?: number }) {
+  const n = p.installments ?? 1;
   const r = await asaas<any>('POST', '/payments', {
-    customer: p.customer, billingType: p.billingType ?? 'UNDEFINED', value: reais(p.valueCents), dueDate: p.dueDate ?? todaySP(),
+    customer: p.customer, billingType: p.billingType ?? 'UNDEFINED', dueDate: p.dueDate ?? todaySP(),
+    ...(n > 1 ? { installmentCount: n, totalValue: reais(p.valueCents) } : { value: reais(p.valueCents) }),
     description: p.description.slice(0, 500), externalReference: p.externalReference,
   });
-  return { id: String(r.id), invoiceUrl: String(r.invoiceUrl ?? '') };
+  return { id: String(r.id), invoiceUrl: String(r.invoiceUrl ?? ''), installment: r.installment ? String(r.installment) : null };
 }
 
 /**
@@ -89,6 +96,35 @@ export const refundPayment = (id: string, description: string, valueCents?: numb
   asaas('POST', `/payments/${encodeURIComponent(id)}/refund`, { ...(valueCents != null ? { value: reais(valueCents) } : {}), description: description.slice(0, 200) });
 export const getPayment = (id: string) => asaas<any>('GET', `/payments/${encodeURIComponent(id)}`);
 
+/** Cancela a cobrança de um pedido (parcelado: todas as parcelas). */
+export async function cancelOrderPayment(o: { provider_ref: string | null; provider_installment_ref?: string | null }) {
+  if (o.provider_installment_ref) return await asaas('DELETE', `/installments/${encodeURIComponent(o.provider_installment_ref)}`);
+  if (o.provider_ref) return await cancelPayment(o.provider_ref);
+}
+/** Estorno do pedido. Parcelado: somente integral pelo app (parcial é feito no painel do Asaas e registrado). */
+export async function refundOrderPayment(o: { provider_ref: string | null; provider_installment_ref?: string | null }, description: string, valueCents?: number) {
+  if (o.provider_installment_ref) {
+    if (valueCents != null) throw unprocessable('PARTIAL_REFUND_INSTALLMENTS', 'Reembolso parcial de compra parcelada no cartão: faça no painel do Asaas e registre a memória de cálculo.');
+    return await asaas('POST', `/installments/${encodeURIComponent(o.provider_installment_ref)}/refund`, {});
+  }
+  return await refundPayment(o.provider_ref!, description, valueCents);
+}
+
+/** Piloto ativo? (ver config.asaasPilotOnly: automático = chave de produção). */
+export const pilotOnly = () => (config.asaasPilotOnly ?? !config.asaasApiKey.startsWith('$aact_hmlg_'));
+export async function isPilotUser(userId: string) {
+  return !!(await one('SELECT 1 AS ok FROM payment_pilot_users WHERE user_id = ?', userId));
+}
+/** Pode receber cobrança real agora? (fora do piloto, nenhuma cobrança é criada — nada é cobrado). */
+export async function realChargeAllowed(userId: string) {
+  return config.paymentProvider !== 'ASAAS' || !pilotOnly() || await isPilotUser(userId);
+}
+export async function assertRealChargeAllowed(userId: string) {
+  if (config.paymentProvider === 'ASAAS' && pilotOnly() && !(await isPilotUser(userId))) {
+    throw new AppError(503, 'PAYMENT_PILOT_ONLY', 'O pagamento online está em fase piloto e ainda não está liberado para a sua conta. Nada foi cobrado. Fale com a Central ONEMA para concluir a contratação.');
+  }
+}
+
 export const isSandboxKey = () => config.asaasApiKey.startsWith('$aact_hmlg_');
 /** Transferências reais só com tudo habilitado; chave de produção exige a aprovação do Portão D. */
 export const transfersMode = (): 'ASAAS' | 'MANUAL' =>
@@ -100,6 +136,11 @@ export async function createPixTransfer(p: { valueCents: number; pixKey: string;
     value: reais(p.valueCents), operationType: 'PIX', pixAddressKey: p.pixKey, pixAddressKeyType: p.pixKeyType,
     description: p.description.slice(0, 140), externalReference: p.externalReference,
   });
+}
+/** Saldo disponível da conta (GET /v3/finance/balance), em centavos. */
+export async function getBalanceCents(): Promise<number | null> {
+  const r = await asaas<any>('GET', '/finance/balance');
+  return typeof r?.balance === 'number' ? Math.round(r.balance * 100) : null;
 }
 export const getTransfer = (id: string) => asaas<any>('GET', `/transfers/${encodeURIComponent(id)}`);
 /** Procura uma transferência pelo id interno (após timeout), sem criar outra. */

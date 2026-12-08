@@ -184,7 +184,9 @@ export async function adminRoutes(app: FastifyInstance) {
     requireRoles(req, ['SUPORTE_ACADEMY', 'GESTOR_CONTEUDO', 'AVALIADOR_RT', 'ADMIN_ACADEMY', 'CREDENCIAMENTO', 'FINANCEIRO', 'AUDITOR', 'OPERADOR_CENTRAL', 'ADMIN_PRIME']);
     const r = (await one<any>(`SELECT
       (SELECT COUNT(*) FROM users WHERE deleted_at IS NULL AND status = 'ACTIVE') AS users_active,
-      (SELECT COUNT(DISTINCT user_id) FROM user_roles WHERE role = 'ESPECIALISTA') AS specialists,
+      -- Especialistas contam só depois de aprovadas pelo RT (Apto), decisão do RT em 08/12/2026.
+      (SELECT COUNT(DISTINCT s.user_id) FROM specialist_applications s JOIN users u ON u.id = s.user_id
+        WHERE s.status = 'APROVADA' AND u.status <> 'DISABLED' AND u.deleted_at IS NULL) AS specialists,
       (SELECT COUNT(DISTINCT user_id) FROM user_roles WHERE role = 'PACIENTE') AS patients,
       (SELECT COUNT(*) FROM academy_enrollments WHERE state <> 'CANCELADA') AS enrollments,
       (SELECT COUNT(*) FROM academy_certificates WHERE revoked_at IS NULL) AS certificates,
