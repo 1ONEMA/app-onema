@@ -12,6 +12,7 @@ process.env.PRICING_V2_DISABLED ??= '1';
 process.env.POPS_DISABLED ??= '1';
 // Campanhas mensais (16 MB de áudio): carregadas só no teste próprio.
 process.env.CAMPANHAS_DISABLED ??= '1';
+process.env.DICAS_DISABLED ??= '1';
 // Banco oficial de avaliações: testado à parte (os demais testes usam as questões de demonstração).
 process.env.ACADEMY_OFFICIAL_BANK_DISABLED ??= '1';
 

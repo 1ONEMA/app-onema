@@ -13,7 +13,9 @@ import { MIGRATIONS } from '../db/migrations.ts';
 
 const SKIP = new Set(['sessions', 'rate_limits', 'idempotency_keys', 'web_push_sent',
   // Mídia das campanhas: reproduzível a partir de server/content/campanhas (recarregada no build), ~21 MB.
-  'campaign_media']);
+  'campaign_media',
+  // Fotos das dicas quinzenais: reproduzíveis a partir de server/content/dicas (recarregadas no build).
+  'tip_media']);
 const KEEP = () => Number(process.env.BACKUP_KEEP ?? 30);
 const LOCAL_DIR = () => path.resolve(process.env.BACKUP_DIR ?? 'data/backups');
 const onNetlify = () => !!(process.env.NETLIFY_BLOBS_CONTEXT || process.env.NETLIFY || process.env.SITE_ID);

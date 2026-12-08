@@ -26,3 +26,8 @@
 .callout.warn { background: #FFF8E6; border-left-color: #E0A100; }
 .campaign-cue.idle { background: #F6F9FC; color: #526B80; font-size: 14.5px; min-height: 0; }
 .campaign-admin-item summary .badge { margin-top: 4px; }
+
+/* Dica de prevenção da quinzena */
+.tip-photo { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: #EEF3F8; max-height: 300px; }
+.tip-subtitle { font-weight: 700; color: var(--deep); }
+.tip-admin-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; }
