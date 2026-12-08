@@ -39,6 +39,8 @@ A inicialização do banco (migrations, seed oficial, segredos internos gerados 
 | `ASAAS_API_KEY` | para cobrar de verdade | chave da API do Asaas (Integrações → Chaves de API). `$aact_hmlg_...` = sandbox do Asaas; `$aact_prod_...` = produção. Ver `docs/ASAAS.md` |
 | `ASAAS_WEBHOOK_TOKEN` | junto com a chave | senha longa (≥ 20 caracteres) inventada por vocês e repetida no webhook do Asaas. Sem ela o app continua em pagamento simulado |
 | `ANTHROPIC_API_KEY` | para a IA da Kary | chave da API da Anthropic (console.anthropic.com). Liga a organização da evolução de enfermagem por IA; sem ela a enfermeira preenche as seções manualmente |
+| `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY` | para a chamada com o app fechado | par de chaves VAPID gerado uma única vez com `npx web-push generate-vapid-keys` (cole a *Public Key* e a *Private Key*). Sem as duas, a opção "Receber chamadas com o app fechado" some e só a chamada com o app aberto funciona. Trocar as chaves invalida as assinaturas: cada especialista precisa ativar de novo |
+| `WEB_PUSH_SUBJECT` | recomendado | contato do remetente exigido pelos serviços de push, no formato `mailto:contato@seu-dominio` (padrão: o endereço do site) |
 | `KARY_PROVIDER` | não | `anthropic` para a Kary também responder perguntas livres com IA no chat (além da base aprovada) |
 
    Após o primeiro login do administrador, **remova `BOOTSTRAP_ADMIN_PASSWORD`** do painel (a conta já existe; a variável não altera senhas existentes).

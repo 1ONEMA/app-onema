@@ -28,7 +28,8 @@ import { specialistNeeds, specialistPrefs } from './specialist-panel.ts';
 import { cpfSchema } from '../../lib/cpf.ts';
 import { currentVersion, offerByCode, publicOffer } from './catalog.ts';
 import { applyPaymentEvent, buildQuote, patientOrderView, placeOrder } from './core.ts';
-import { WAVE_FILTER_SQL, checkCoverage, engineParams, eventState, offerLog, requestWindow, runOfferSweep, windowDisplay } from './offer-engine.ts';
+import { DEMO_PATIENT_SQL, WAVE_FILTER_SQL, checkCoverage, demoOnlySpecialist, engineParams, eventState, offerLog, requestWindow, runOfferSweep, visibleOffers, windowDisplay } from './offer-engine.ts';
+import { markOfferPushPending } from '../push/web-push.ts';
 import { TERM_REQUIRED_MESSAGE, acceptedTermSnapshot, partnerTermOk, partnerTermStatus, termRequired } from '../specialist/partner-term.ts';
 
 /** Janela absoluta (São Paulo) gravada na solicitação, no momento em que o paciente escolhe. */
@@ -467,8 +468,7 @@ export async function careRoutes(app: FastifyInstance) {
   // Validação de parceiros: só "Ativo para atendimento" (documentação + prova viva aprovadas, revalidação em dia e credenciamento APTO).
   const credentialed = (userId: string) => partnerActive(userId);
   // Ambiente publicado: contas de demonstração (senha pública) só atendem pedidos de pacientes de demonstração.
-  const demoOnly = (a: { email: string }) => config.blockDemoStaff && /@exemplo\.test$/i.test(a.email);
-  const DEMO_PATIENT_SQL = `AND EXISTS (SELECT 1 FROM users pu WHERE pu.id = o.patient_id AND pu.email LIKE '%@exemplo.test')`;
+  const demoOnly = demoOnlySpecialist;
   const specialist = async (req: any) => {
     const a = requireRoles(req, ['ESPECIALISTA']);
     if (!(await credentialed(a.userId))) throw forbidden('Seu perfil ainda não foi credenciado pela Central ONEMA para receber ofertas.', 'NOT_CREDENTIALED');
@@ -511,20 +511,9 @@ export async function careRoutes(app: FastifyInstance) {
   app.get('/api/care/specialist/offers', async (req) => {
     const a = await specialist(req);
     // Indisponível: pausa novas ofertas (e seus alertas). Habilitações: só serviços das áreas aprovadas na candidatura.
-    const prefs = await specialistPrefs(a.userId);
-    const needs = await specialistNeeds(a.userId);
     // Termo de parceria vigente não aceito: sem NOVAS ofertas (histórico, atos aceitos e repasses continuam).
-    const termOk = await partnerTermOk(a.userId);
     await runOfferSweep();
-    const nowTs = nowIso();
-    const rows = !prefs.available || !termOk ? [] : await all<any>(`SELECT e.id, e.label, e.act_type, e.modality, e.unit_payout_cents, e.region, e.created_at, o.item_code, o.item_name,
-        r.when_pref, r.when_date, r.time_window, r.materials, e.window_start, e.window_end, e.window_label, e.offer_wave, e.reference_specialist_id
-        FROM care_events e JOIN service_orders o ON o.id = e.order_id LEFT JOIN care_requests r ON r.id = o.request_id
-        LEFT JOIN catalog_items ci ON ci.code = o.item_code
-        WHERE e.status = 'DISPONIVEL' AND o.status = 'PAID' ${demoOnly(a) ? DEMO_PATIENT_SQL : ''}
-        AND NOT EXISTS (SELECT 1 FROM specialist_offer_declines dcl WHERE dcl.event_id = e.id AND dcl.specialist_id = ?)
-        AND ${WAVE_FILTER_SQL}
-        ${needs ? `AND (ci.need IS NULL OR ci.need IN (${needs.map(() => '?').join(',')}))` : ''} ORDER BY COALESCE(e.window_start, e.created_at), e.seq LIMIT 100`, a.userId, a.userId, nowTs, ...(needs ?? []));
+    const { prefs, termOk, rows } = await visibleOffers(a);
     // A oferta informa a janela vigente (data completa); "Hoje" só como complemento enquanto couber.
     const offers = rows.map(({ reference_specialist_id, ...o }: any) => ({ ...o, reserved: reference_specialist_id === a.userId,
       windowText: o.window_start && o.window_end ? windowDisplay(o.window_start, o.window_end, o.window_label) : null }));
@@ -547,6 +536,7 @@ export async function careRoutes(app: FastifyInstance) {
       if (e.reference_specialist_id === a.userId && e.offer_wave === 1) {
         await run(`UPDATE care_events SET offer_wave = 2, reference_until = ?, updated_at = ? WHERE id = ? AND offer_wave = 1`, nowIso(), nowIso(), id);
         await offerLog(id, 'ONDA_AMPLIADA', { wave: 2, note: 'Recusa do profissional de referência.' });
+        markOfferPushPending();
       }
       await audit({ actorId: a.userId, action: 'OFFER_DECLINED', subjectType: 'care_event', subjectId: id, correlationId: req.correlationId });
       await checkCoverage(id);
