@@ -11,6 +11,7 @@
  *  - Janela vencida sem aceite: pausa a oferta, aciona a Central e avisa o paciente. Sem elegíveis: Central.
  * Pedido de evento único segue a mesma janela (oferta imediata).
  */
+import { config } from '../../config.ts';
 import { all, one, run } from '../../db/db.ts';
 import { audit } from '../../lib/audit.ts';
 import { nowIso, uid } from '../../lib/util.ts';
@@ -19,6 +20,7 @@ import { notifyRole } from '../finance/payouts.ts';
 import { partnerActive } from '../specialist/validation.ts';
 import { partnerTermOk } from '../specialist/partner-term.ts';
 import { specialistNeeds, specialistPrefs } from './specialist-panel.ts';
+import { markOfferPushPending } from '../push/web-push.ts';
 
 // ---------------- Parâmetros (Gestão) ----------------
 export interface EngineParams {
@@ -122,6 +124,7 @@ export async function publishOffer(e: { id: string; order_id: string; window_sta
   await run(`UPDATE care_events SET status = 'DISPONIVEL', offer_published_at = ?, offer_wave = 1, reference_specialist_id = ?, reference_until = ?, attention = NULL, attention_at = NULL, updated_at = ?
     WHERE id = ?`, now, exclusive ? ref : null, until, now, e.id);
   await offerLog(e.id, 'PUBLICADA', { wave: 1, specialistId: exclusive ? ref : null, actorId, note: note ?? (exclusive ? 'Primeira onda: profissional de referência do paciente.' : 'Primeira onda: rede habilitada (onda paralela).') });
+  markOfferPushPending();
   if (exclusive && ref) await notify(ref, 'ESSENCIAL', 'Nova oferta para você', 'Um paciente que você acompanha tem um novo atendimento. A oferta fica reservada para você por alguns minutos.');
 }
 
@@ -208,7 +211,7 @@ export async function runOfferSweep(force = false) {
   // 2) Prazo da referência vencido: amplia para a rede (segunda onda).
   for (const e of await all<any>(`SELECT id FROM care_events WHERE status = 'DISPONIVEL' AND offer_wave = 1 AND reference_until IS NOT NULL AND reference_until <= ?`, now)) {
     const r = await run(`UPDATE care_events SET offer_wave = 2, updated_at = ? WHERE id = ? AND offer_wave = 1`, now, e.id);
-    if (r.changes) { await offerLog(e.id, 'ONDA_AMPLIADA', { wave: 2, note: 'Prazo do profissional de referência vencido.' }); await checkCoverage(e.id); }
+    if (r.changes) { await offerLog(e.id, 'ONDA_AMPLIADA', { wave: 2, note: 'Prazo do profissional de referência vencido.' }); markOfferPushPending(); await checkCoverage(e.id); }
   }
   // 3) Janela vencida sem aceite: pausa a oferta, aciona a Central e avisa o paciente.
   for (const e of await all<any>(`SELECT id FROM care_events WHERE status = 'DISPONIVEL' AND window_end IS NOT NULL AND window_end <= ?`, now)) {
@@ -224,6 +227,30 @@ export async function runOfferSweep(force = false) {
 /** Filtro SQL da onda: a oferta aparece para a referência, ou para todos depois do prazo/recusa da referência. */
 export const WAVE_FILTER_SQL = `(e.reference_specialist_id IS NULL OR e.reference_specialist_id = ? OR e.reference_until IS NULL OR e.reference_until <= ?
   OR EXISTS (SELECT 1 FROM specialist_offer_declines rd WHERE rd.event_id = e.id AND rd.specialist_id = e.reference_specialist_id))`;
+
+/** Ambiente publicado: contas de demonstração (senha pública) só atendem pedidos de pacientes de demonstração. */
+export const demoOnlySpecialist = (a: { email: string }) => config.blockDemoStaff && /@exemplo\.test$/i.test(a.email);
+export const DEMO_PATIENT_SQL = `AND EXISTS (SELECT 1 FROM users pu WHERE pu.id = o.patient_id AND pu.email LIKE '%@exemplo.test')`;
+
+/**
+ * Ofertas visíveis para a especialista (lista "Ofertas disponíveis", chamada com o app aberto e Web Push usam a mesma regra):
+ * Disponível, termo de parceria vigente aceito, serviço dentro das habilitações, sem recusa própria e dentro da onda.
+ * O credenciamento (partnerActive) é verificado por quem chama.
+ */
+export async function visibleOffers(a: { userId: string; email: string }) {
+  const prefs = await specialistPrefs(a.userId);
+  const needs = await specialistNeeds(a.userId);
+  const termOk = await partnerTermOk(a.userId);
+  const rows = !prefs.available || !termOk ? [] : await all<any>(`SELECT e.id, e.label, e.act_type, e.modality, e.unit_payout_cents, e.region, e.created_at, o.item_code, o.item_name,
+      r.when_pref, r.when_date, r.time_window, r.materials, e.window_start, e.window_end, e.window_label, e.offer_wave, e.reference_specialist_id
+      FROM care_events e JOIN service_orders o ON o.id = e.order_id LEFT JOIN care_requests r ON r.id = o.request_id
+      LEFT JOIN catalog_items ci ON ci.code = o.item_code
+      WHERE e.status = 'DISPONIVEL' AND o.status = 'PAID' ${demoOnlySpecialist(a) ? DEMO_PATIENT_SQL : ''}
+      AND NOT EXISTS (SELECT 1 FROM specialist_offer_declines dcl WHERE dcl.event_id = e.id AND dcl.specialist_id = ?)
+      AND ${WAVE_FILTER_SQL}
+      ${needs ? `AND (ci.need IS NULL OR ci.need IN (${needs.map(() => '?').join(',')}))` : ''} ORDER BY COALESCE(e.window_start, e.created_at), e.seq LIMIT 100`, a.userId, a.userId, nowIso(), ...(needs ?? []));
+  return { prefs, termOk, rows };
+}
 
 // ---------------- Estado exibido (mesmo nome nas telas do paciente, da especialista e da Gestão) ----------------
 export const SCHEDULE_LABEL: Record<string, string> = {

@@ -35,3 +35,51 @@ self.addEventListener('fetch', (event) => {
   }
   event.respondWith(caches.match(req, { cacheName: CACHE }).then((hit) => hit || fetch(req)));
 });
+
+// ---------- Web Push: chamada de oferta com o app fechado (ONEMA-CALL-001) ----------
+// O aviso traz só "PACIENTE · Chamando..." (sem dado de paciente) e o endereço da oferta.
+// App aberto, visível e em foco: a própria tela chama (pop-up ONEMA CALL); o SW só avisa a página para consultar já.
+// Exceção: Safari/iOS sempre mostra a notificação (o Safari cancela a assinatura de quem recebe push sem notificação).
+const UA = (self.navigator && self.navigator.userAgent) || '';
+const APPLE = /iPhone|iPad|iPod/.test(UA) || (/Safari\//.test(UA) && !/Chrome|Chromium|Edg\//.test(UA));
+
+self.addEventListener('push', (event) => {
+  let d = {};
+  try { d = event.data ? event.data.json() : {}; } catch { d = {}; }
+  const title = d.title || 'ONEMA ONE · Nova oferta';
+  const url = typeof d.url === 'string' && d.url.startsWith('/') ? d.url : '/especialista#ofertas';
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    wins.forEach((c) => { try { c.postMessage({ type: 'onema:push', kind: d.kind || 'offer', offerId: d.offerId || null }); } catch { /* janela fechando */ } });
+    if (!APPLE && d.kind === 'offer' && wins.some((c) => c.visibilityState === 'visible' && c.focused)) return;
+    await self.registration.showNotification(title, {
+      body: d.body || 'PACIENTE · Chamando... Toque para ver a oferta',
+      tag: d.tag || 'onema-oferta',
+      renotify: true,
+      requireInteraction: true,
+      silent: !!d.silent,
+      vibrate: d.silent ? undefined : [400, 200, 400, 200, 400, 600, 400, 200, 400],
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { url, offerId: d.offerId || null },
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const raw = (event.notification.data && event.notification.data.url) || '/especialista#ofertas';
+  const target = new URL(raw, self.location.origin);
+  if (target.origin !== self.location.origin) return;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find((c) => new URL(c.url).origin === self.location.origin);
+    if (win) {
+      try {
+        const focused = (await win.focus()) || win;
+        if (await focused.navigate(target.href)) return;
+      } catch { /* cliente não controlado por este SW: abre outra janela */ }
+    }
+    await self.clients.openWindow(target.href);
+  })());
+});

@@ -76,6 +76,14 @@ export const config = {
    * no ambiente publicado (HTTPS) ficam bloqueadas, salvo ALLOW_DEMO_STAFF_LOGIN=true.
    */
   blockDemoStaff: (isProd || (process.env.PUBLIC_ORIGIN ?? process.env.URL ?? '').startsWith('https://')) && !bool(process.env.ALLOW_DEMO_STAFF_LOGIN, false),
+  /**
+   * Web Push (chamada de oferta com o app fechado). Chaves VAPID geradas uma vez (`npx web-push generate-vapid-keys`) e
+   * cadastradas no painel da hospedagem; sem as duas, o recurso fica desligado (a chamada com o app aberto continua).
+   */
+  webPushPublicKey: (process.env.WEB_PUSH_VAPID_PUBLIC_KEY ?? '').trim(),
+  webPushPrivateKey: (process.env.WEB_PUSH_VAPID_PRIVATE_KEY ?? '').trim(),
+  /** Contato do remetente exigido pelos serviços de push: mailto:... ou https://... */
+  webPushSubject: (process.env.WEB_PUSH_SUBJECT ?? '').trim(),
   loginRateLimit: process.env.APP_ENV === 'production' ? 8 : Number(process.env.LOGIN_RATE_LIMIT ?? 8),
 };
 
