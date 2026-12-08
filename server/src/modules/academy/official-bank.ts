@@ -19,11 +19,13 @@ export async function loadOfficialAssessments(opts: { force?: boolean } = {}) {
     // Todas as versões do curso ainda não vinculadas ao banco oficial (vigente e rascunhos/revisões).
     const versions = await all<any>(`SELECT id FROM academy_course_versions WHERE course_id = ? AND state IN ('PUBLISHED','DRAFT','IN_REVIEW','APPROVED')`, course.id);
     for (const v of versions) {
-      if (await one('SELECT 1 AS ok FROM academy_assessments WHERE course_version_id = ? AND source_note LIKE ?', v.id, `${OFFICIAL_BANK_TAG}%`)) continue;
+      // Só conta como carregado o banco oficial APROVADO: a cópia em rascunho feita ao criar uma nova versão do curso
+      // (ex.: versão com vídeos) não libera a avaliação; ela é substituída pelo banco oficial aprovado pelo RT.
+      if (await one(`SELECT 1 AS ok FROM academy_assessments WHERE course_version_id = ? AND source_note LIKE ? AND state = 'APPROVED'`, v.id, `${OFFICIAL_BANK_TAG}%`)) continue;
       await tx(async () => {
         const now = nowIso();
         const next = Number((await one<any>('SELECT COALESCE(MAX(version), 0) + 1 AS n FROM academy_assessments WHERE course_version_id = ?', v.id))!.n);
-        await run(`UPDATE academy_assessments SET state = 'RETIRED' WHERE course_version_id = ? AND state = 'APPROVED'`, v.id);
+        await run(`UPDATE academy_assessments SET state = 'RETIRED' WHERE course_version_id = ? AND (state = 'APPROVED' OR (state = 'DRAFT' AND source_note LIKE ?))`, v.id, `${OFFICIAL_BANK_TAG}%`);
         const id = uid();
         await run(`INSERT INTO academy_assessments (id, course_version_id, version, question_count, pass_min_correct, max_attempts, critical_gate, source_note, state, created_at, approved_at)
           VALUES (?,?,?,?,?,?,?,?,?,?,?)`, id, v.id, next, c.questionCount, c.passMin, c.maxAttempts, c.criticalGate ? 1 : 0,
@@ -72,11 +74,11 @@ export async function loadOfficialActivities() {
     if (!course) continue;
     const versions = await all<any>(`SELECT id FROM academy_course_versions WHERE course_id = ? AND state IN ('PUBLISHED','DRAFT','IN_REVIEW','APPROVED')`, course.id);
     for (const v of versions) {
-      if (await one('SELECT 1 AS ok FROM academy_activities WHERE course_version_id = ? AND source_note LIKE ?', v.id, `${OFFICIAL_ACTIVITIES_TAG}%`)) continue;
+      if (await one(`SELECT 1 AS ok FROM academy_activities WHERE course_version_id = ? AND source_note LIKE ? AND state = 'APPROVED'`, v.id, `${OFFICIAL_ACTIVITIES_TAG}%`)) continue;
       await tx(async () => {
         const now = nowIso();
         const next = Number((await one<any>('SELECT COALESCE(MAX(version), 0) + 1 AS n FROM academy_activities WHERE course_version_id = ?', v.id))!.n);
-        await run(`UPDATE academy_activities SET state = 'RETIRED' WHERE course_version_id = ? AND state = 'APPROVED'`, v.id);
+        await run(`UPDATE academy_activities SET state = 'RETIRED' WHERE course_version_id = ? AND (state = 'APPROVED' OR (state = 'DRAFT' AND source_note LIKE ?))`, v.id, `${OFFICIAL_ACTIVITIES_TAG}%`);
         const id = uid();
         const meta = { activityId: c.activityId, objective: c.objective, caseText: c.caseText, cast: c.cast, opening: c.opening, closing: c.closing,
           image: `/academy/atividades/${c.id}.jpg`, openingAudio: c.openingAudio, closingAudio: c.closingAudio, sourceVersion: (ACTIVITIES as any).sourceVersion };

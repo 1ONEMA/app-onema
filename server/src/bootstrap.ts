@@ -57,7 +57,7 @@ const markSchemaHead = () => run(`INSERT INTO system_settings (key, value, creat
 async function versionMissing(table: 'academy_assessments' | 'academy_activities', tag: string, codes: string[]) {
   return !!(await one(`SELECT 1 AS ok FROM academy_course_versions v JOIN academy_courses c ON c.id = v.course_id
     WHERE v.state IN ('PUBLISHED','DRAFT','IN_REVIEW','APPROVED') AND c.code IN (${codes.map(() => '?').join(',')})
-      AND NOT EXISTS (SELECT 1 FROM ${table} x WHERE x.course_version_id = v.id AND x.source_note LIKE ?) LIMIT 1`, ...codes, tag));
+      AND NOT EXISTS (SELECT 1 FROM ${table} x WHERE x.course_version_id = v.id AND x.source_note LIKE ? AND x.state = 'APPROVED') LIMIT 1`, ...codes, tag));
 }
 
 async function runInit(opts: ReadyOptions): Promise<string[]> {
