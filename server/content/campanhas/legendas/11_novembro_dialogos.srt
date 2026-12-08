@@ -1,0 +1,83 @@
+1
+00:00:02,100 --> 00:00:05,669
+Caio, filho: Pai, me passa essa chave? A menor.
+
+2
+00:00:05,879 --> 00:00:07,591
+Roberto, pai: Essa aqui, filho?
+
+3
+00:00:07,911 --> 00:00:12,019
+Caio, filho: Essa mesmo. Você tá quieto hoje, pai.
+
+4
+00:00:12,269 --> 00:00:13,704
+Roberto, pai: Tô só pensando.
+
+5
+00:00:14,084 --> 00:00:15,160
+Caio, filho: Quer falar?
+
+6
+00:00:15,370 --> 00:00:20,231
+Roberto, pai: É meio... chato. Faz uns dias que tá difícil pra urinar.
+
+7
+00:00:20,671 --> 00:00:23,718
+Caio, filho: Você já conseguiu conversar com alguém da saúde?
+
+8
+00:00:23,968 --> 00:00:29,417
+Roberto, pai: Não. Fico pensando no que pode ser. Aí vou adiando.
+
+9
+00:00:29,797 --> 00:00:37,449
+Caio, filho: Eu entendo seu medo. Mas a gente não vai descobrir aqui, na garagem. Vamos procurar avaliação?
+
+10
+00:00:37,659 --> 00:00:39,961
+Roberto, pai: E se eu só estiver fazendo um drama?
+
+11
+00:00:40,281 --> 00:00:50,087
+Caio, filho: Dificuldade pra urinar merece avaliação, pai. Não significa, sozinha, que seja câncer. Mas precisa entender a causa.
+
+12
+00:00:50,337 --> 00:00:52,806
+Roberto, pai: Eu queria entrar sozinho na consulta.
+
+13
+00:00:53,186 --> 00:01:00,602
+Caio, filho: Claro. Eu te acompanho até lá, se você quiser. O que você contar depois é escolha sua.
+
+14
+00:01:00,812 --> 00:01:04,690
+Roberto, pai: E esses exames de próstata que todo mundo manda fazer em novembro?
+
+15
+00:01:05,010 --> 00:01:15,320
+Caio, filho: Conversa com a equipe sobre benefícios e riscos. Não é sair pedindo pra todo homem sem sintomas. No seu caso tem um sintoma pra avaliar.
+
+16
+00:01:15,570 --> 00:01:22,000
+Roberto, pai: Tá. Me ajuda a marcar? Quero aproveitar e falar da pressão e das vacinas também.
+
+17
+00:01:22,380 --> 00:01:25,378
+Caio, filho: Ajudo. Pega seu telefone.
+
+18
+00:01:25,588 --> 00:01:28,403
+Roberto, pai: Caio... obrigado por não fazer piada.
+
+19
+00:01:28,843 --> 00:01:33,066
+Caio, filho: Você é meu pai. Eu quero poder conversar com você.
+
+20
+00:01:33,316 --> 00:01:36,483
+Roberto, pai: Eu também, filho. Eu também.
+
+21
+00:01:37,583 --> 00:01:40,826
+Roberto, pai: ONEMA SAÚDE.... ONEMA PRIME.

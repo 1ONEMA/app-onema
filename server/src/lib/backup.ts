@@ -11,7 +11,9 @@ import zlib from 'node:zlib';
 import { all, exec, insertMany, one, run, tx } from '../db/db.ts';
 import { MIGRATIONS } from '../db/migrations.ts';
 
-const SKIP = new Set(['sessions', 'rate_limits', 'idempotency_keys', 'web_push_sent']);
+const SKIP = new Set(['sessions', 'rate_limits', 'idempotency_keys', 'web_push_sent',
+  // Mídia das campanhas: reproduzível a partir de server/content/campanhas (recarregada no build), ~21 MB.
+  'campaign_media']);
 const KEEP = () => Number(process.env.BACKUP_KEEP ?? 30);
 const LOCAL_DIR = () => path.resolve(process.env.BACKUP_DIR ?? 'data/backups');
 const onNetlify = () => !!(process.env.NETLIFY_BLOBS_CONTEXT || process.env.NETLIFY || process.env.SITE_ID);

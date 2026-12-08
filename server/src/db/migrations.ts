@@ -1923,4 +1923,37 @@ CREATE TABLE web_push_sent (
 );
 CREATE INDEX ix_web_push_sent_at ON web_push_sent(sent_at);
 ` },
+  { name: '034_campanhas_mensais', sql: `
+-- 034: Campanhas preventivas mensais ONEMA (pacote V5.8.1, 30/11/2026). Mídia privada no banco (nunca em pasta pública),
+-- carregada no build a partir de server/content/campanhas com SHA-256 conferido contra o manifesto do pacote.
+-- Exibição: somente o mês vigente (America/Sao_Paulo) com liberação explícita do RT ("homologar e liberar").
+CREATE TABLE campaign_media (
+  content_version TEXT NOT NULL,
+  month INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  kind TEXT NOT NULL CHECK (kind IN ('AUDIO','IMAGE','VTT')),
+  mime TEXT NOT NULL,
+  sha256 TEXT NOT NULL,
+  source_sha256 TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  content BYTEA NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (content_version, month, kind)
+);
+-- Uma liberação por período (AAAA-MM): vale só para a versão de conteúdo e o áudio homologados (troca de áudio exige nova liberação).
+CREATE TABLE campaign_releases (
+  period TEXT PRIMARY KEY CHECK (period ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'),
+  month INTEGER NOT NULL CHECK (month BETWEEN 1 AND 12),
+  content_version TEXT NOT NULL,
+  audio_sha256 TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('LIBERADA','REVOGADA')),
+  approved_by TEXT REFERENCES users(id),
+  approved_at TEXT,
+  approval_note TEXT,
+  revoked_by TEXT REFERENCES users(id),
+  revoked_at TEXT,
+  revoke_note TEXT,
+  updated_at TEXT NOT NULL,
+  CHECK (month = CAST(substring(period FROM 6 FOR 2) AS INTEGER))
+);
+` },
 ];

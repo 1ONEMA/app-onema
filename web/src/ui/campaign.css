@@ -1,0 +1,28 @@
+/* Campanha preventiva do mês (Bem-estar, Minha Saúde, Início do especialista e gestão). */
+.campaign-card, .campaign-admin-item { background: #fff; border: 1px solid #D7E3ED; border-radius: 16px; overflow: hidden; margin: 10px 0; }
+.campaign-photo { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; background: #EEF3F8; max-height: 420px; }
+.campaign-body { padding: 16px 18px; font-size: 16.5px; color: #3B4E6B; }
+.campaign-body .tag { color: #007E76; font-size: 13px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; margin: 0 0 6px; padding: 0; }
+.campaign-title { font-size: 22px; margin: 2px 0 8px; }
+.campaign-teaser { background: #F6F9FC; border: 1px solid #D7E3ED; border-radius: 12px; padding: 12px 14px; margin: 10px 0; }
+.campaign-alert { background: #FFF8E6; border: 1px solid #F1D58A; color: #5A4300; border-radius: 12px; padding: 12px 14px; margin: 12px 0; font-size: 15.5px; }
+.campaign-alert a { color: #5A4300; font-weight: 700; }
+.campaign-audio { display: block; width: 100%; margin: 10px 0 4px; }
+.campaign-cue { min-height: 3.2em; margin: 6px 0; padding: 8px 12px; border-radius: 10px; background: #0A1F4D; color: #fff; font-size: 17px; line-height: 1.4; white-space: pre-line; }
+.campaign-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.campaign-actions .btn { flex: 1 1 140px; min-height: 48px; }
+.campaign-transcript { background: #F6F9FC; border-radius: 12px; padding: 12px 14px; margin: 8px 0; max-height: 360px; overflow-y: auto; font-size: 16px; }
+.campaign-transcript p { margin: 0 0 8px; }
+.campaign-next h4 { color: var(--deep); font-size: 18px; margin: 14px 0 8px; }
+.campaign-player.focus .campaign-body { padding: 28px 18px; text-align: center; }
+.campaign-player.focus .campaign-title { font-size: 26px; }
+.campaign-admin-list { list-style: none; padding: 0; margin: 0; }
+.campaign-admin-item .row { flex-wrap: wrap; }
+.campaign-admin-item summary { cursor: pointer; padding: 14px 16px; display: flex; gap: 12px; align-items: center; }
+.campaign-admin-item summary img { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; flex: 0 0 auto; }
+.campaign-admin-item summary .grow { flex: 1 1 auto; min-width: 0; }
+.campaign-admin-item summary b { color: var(--deep); display: block; }
+.campaign-admin-item.current { border: 2px solid var(--deep); }
+.callout.warn { background: #FFF8E6; border-left-color: #E0A100; }
+.campaign-cue.idle { background: #F6F9FC; color: #526B80; font-size: 14.5px; min-height: 0; }
+.campaign-admin-item summary .badge { margin-top: 4px; }

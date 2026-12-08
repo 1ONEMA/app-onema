@@ -13,6 +13,7 @@ import { retireDemoEnrollments } from './modules/academy/core.ts';
 import { loadOfficialActivities, loadOfficialAssessments, loadOfficialCertificateTemplate } from './modules/academy/official-bank.ts';
 import { CAFE_LAST_BATCH_DATE, importCafeBatches, seedCafeLibrary } from './modules/cafe/routes.ts';
 import { MIGRATIONS } from './db/migrations.ts';
+import { campaignMediaMissing, loadCampaignMedia } from './modules/campanhas/routes.ts';
 import { ROLES, type Role } from './lib/roles.ts';
 import { hashPassword } from './lib/security.ts';
 import { nowIso, randomToken, uid } from './lib/util.ts';
@@ -118,6 +119,8 @@ async function runInit(opts: ReadyOptions): Promise<string[]> {
     if (await legalTextsMissing()) log(`Documentos legais: ${await loadLegalTexts()} publicados`);
     // Lotes mensais do Café: uma consulta quando o último lote já está carregado.
     if (!(await one('SELECT 1 AS ok FROM devotionals WHERE publish_date = ?', CAFE_LAST_BATCH_DATE))) log(`Café com a ONEMA: ${await importCafeBatches()} mensagens do lote importadas`);
+    // Campanhas mensais: mídia carregada no build (onde os arquivos estão); na Function só confere (uma consulta).
+    await ensureCampaignMedia(log);
     await loadSecrets(settings);
     await bootstrapAdmin();
     log('caminho rápido concluído');
@@ -158,11 +161,23 @@ async function runInit(opts: ReadyOptions): Promise<string[]> {
                ON CONFLICT (key) DO UPDATE SET value = excluded.value`, JSON.stringify({ key: bootstrapKey(), done: progress }), nowIso());
     log(name);
   }
+  await ensureCampaignMedia(log);
   await markSchemaHead();
   await run(`INSERT INTO system_settings (key, value, created_at) VALUES ('bootstrap_version', ?, ?)
              ON CONFLICT (key) DO UPDATE SET value = excluded.value`, bootstrapKey(), nowIso());
   log('inicialização completa');
   return applied;
+}
+
+/** Mídia das campanhas mensais: carga idempotente onde os arquivos existem (build/servidor próprio); nunca bloqueia a partida. */
+async function ensureCampaignMedia(log: (m: string) => void) {
+  try {
+    if (!(await campaignMediaMissing())) return;
+    const r = await loadCampaignMedia();
+    log(`Campanhas: ${r.inserted} arquivos de mídia carregados${r.skipped ? ` (${r.skipped})` : ''}`);
+  } catch (e: any) {
+    console.error(`[bootstrap] Campanhas: falha na carga da mídia (${e?.message}). As campanhas ficam indisponíveis até a próxima publicação.`);
+  }
 }
 
 /**
