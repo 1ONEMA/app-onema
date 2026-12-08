@@ -2154,4 +2154,27 @@ INSERT INTO fiscal_cat_mappings (id, version, item_prefix, profile_code, blocked
   ('fm-v1-prime', 1, 'PRIME', NULL, 1, 'PRIME bloqueado para emissão automática até classificação específica', '2026-12-02T12:00:00.000Z'),
   ('fm-v1-one', 1, 'ONE', NULL, 1, 'ONE (curso) bloqueado para emissão automática até classificação específica', '2026-12-02T12:00:00.000Z');
 ` },
+  { name: '037_dicas_quinzenais', sql: `
+-- 037: Dicas de prevenção quinzenais (pacote ONEMA_Premium_Final, 27 dicas nov/2026–dez/2027). Gratuitas para todos.
+-- Publicação nos dias 1 e 16 (America/Sao_Paulo), somente após liberação do RT; a faixa etária editorial nunca é exibida.
+-- Fotos no banco (SHA-256 conferido), carregadas no build a partir de server/content/dicas; fotos repetidas são guardadas uma vez.
+CREATE TABLE tip_media (
+  sha256 TEXT PRIMARY KEY,
+  mime TEXT NOT NULL,
+  size_bytes INTEGER NOT NULL,
+  content BYTEA NOT NULL,
+  created_at TEXT NOT NULL
+);
+-- Uma liberação por dica (chave AAAA-MM-Q): vale só para o conteúdo homologado (texto e foto); mudança exige nova liberação.
+CREATE TABLE tip_releases (
+  tip_key TEXT PRIMARY KEY CHECK (tip_key ~ '^[0-9]{4}-(0[1-9]|1[0-2])-[12]$'),
+  content_version TEXT NOT NULL,
+  content_sha256 TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('LIBERADA','REVOGADA')),
+  decided_by TEXT REFERENCES users(id),
+  decided_at TEXT NOT NULL,
+  note TEXT,
+  updated_at TEXT NOT NULL
+);
+` },
 ];

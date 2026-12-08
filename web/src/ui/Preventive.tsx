@@ -11,16 +11,34 @@ import './campaign.css';
  * e acesso PRIME. Sem liberação aparece o estado de preparação (nunca outro mês). A prévia (imagem, tema, título e chamada)
  * é pública; a história completa em áudio, legendas e transcrição só chega a assinantes ONEMA PRIME com benefício ativo.
  *
- * Dicas quinzenais: o pacote recebido não traz os textos das dicas; o card continua no estado de preparação.
+ * Dicas quinzenais (pacote ONEMA_Premium_Final): gratuitas para todos, publicadas nos dias 1 e 16 (São Paulo) somente após
+ * liberação do RT. O servidor decide qual dica está no ar; a faixa etária editorial nunca chega ao App.
  */
-
 /** Dica de prevenção da quinzena. `hideWhenEmpty`: no Início, o card some enquanto não houver dica aprovada. */
 export function TipCard({ hideWhenEmpty = false }: { hideWhenEmpty?: boolean }) {
-  if (hideWhenEmpty) return null;
+  const { data, error } = useApi<any>('/api/dicas/vigente');
+  const tip = data?.available ? data.tip : null;
+  if (!tip && hideWhenEmpty) return null;
+  const loading = !data && !error;
   return (
-    <section aria-labelledby="dicas-title">
+    <section aria-labelledby="dicas-title" aria-busy={loading || undefined}>
       <h2 id="dicas-title" className="section-title">Dicas de prevenção</h2>
-      <div className="prep-card" role="status">A dica deste período está sendo preparada.</div>
+      {tip ? (
+        <article className="campaign-card tip-card" data-testid="dica">
+          <img className="tip-photo" src={tip.imageUrl} alt={tip.imageAlt} width={512} height={512} loading="lazy" />
+          <div className="campaign-body">
+            <p className="tag">Dica da quinzena</p>
+            <h3 className="campaign-title">{tip.title}</h3>
+            <p className="tip-subtitle">{tip.subtitle}</p>
+            <p>{tip.body}</p>
+            <p className="small muted mb0">Fonte: {tip.source}.</p>
+          </div>
+        </article>
+      ) : (
+        <div className="prep-card" role="status" data-testid="dica-vazia">
+          {loading ? 'Carregando…' : error ? 'Não foi possível carregar a dica agora. Tente novamente em instantes.' : 'A dica deste período está sendo preparada.'}
+        </div>
+      )}
       <p className="small muted">Conteúdo gratuito para todos.</p>
     </section>
   );

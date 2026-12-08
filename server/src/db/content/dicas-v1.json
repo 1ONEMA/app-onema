@@ -1,0 +1,467 @@
+{
+ "contentVersion": "dicas-2026-12-v1",
+ "package": "ONEMA_Premium_Final.html (27 dicas, nov/2026 a dez/2027)",
+ "rules": "Dicas gratuitas: publicar dias 1 e 16, horário de São Paulo, após aprovação RT; não exibir faixa etária editorial ao público.",
+ "photos": [
+  {
+   "file": "foto-367f0a95aa1e.jpg",
+   "sha256": "367f0a95aa1e3140a0dfcbd876665aa8546e12e71a73f34c0bf445bc039c0447",
+   "bytes": 89222
+  },
+  {
+   "file": "foto-540510130a6e.jpg",
+   "sha256": "540510130a6ee052bf7fd436be67eb0bff469d07a2c11c4a4ced80fa29763258",
+   "bytes": 31048
+  },
+  {
+   "file": "foto-2c282704ac49.jpg",
+   "sha256": "2c282704ac49ab7b87ee6a840678bf11a0f4eefa9af3d6e444e1db5aa47082b1",
+   "bytes": 33736
+  },
+  {
+   "file": "foto-7b92d9571ca6.jpg",
+   "sha256": "7b92d9571ca634d71e315a15def0f3bdd62dc76966859cd164aaaf60b6ddfaf4",
+   "bytes": 31620
+  },
+  {
+   "file": "foto-0afdbe54c958.jpg",
+   "sha256": "0afdbe54c958299763829bd989a6bbadbd879ae1dca40a04b96b548649a3c9fd",
+   "bytes": 22328
+  },
+  {
+   "file": "foto-a6e14518441c.jpg",
+   "sha256": "a6e14518441cec9c156b3f46091b3c94587099665126188f65c10a62c8846ebc",
+   "bytes": 37833
+  },
+  {
+   "file": "foto-d7243b2fc675.jpg",
+   "sha256": "d7243b2fc675009e66b99b2f283d8a44ee2a9e6e1e35140265c32bd823d42c7c",
+   "bytes": 30470
+  },
+  {
+   "file": "foto-6c7249019d35.jpg",
+   "sha256": "6c7249019d35461afdd0ca202e297ed6f3101ede2cc8f940c550423562e67248",
+   "bytes": 31410
+  },
+  {
+   "file": "foto-5a2157e6f557.jpg",
+   "sha256": "5a2157e6f557fae574ea84baa4d0d3d8df8f3b999ebe2ac1137302371676b140",
+   "bytes": 23621
+  },
+  {
+   "file": "foto-fb2b8adcb445.jpg",
+   "sha256": "fb2b8adcb44516f69199553e88bff7b5733915de63527f119054064c30a096e8",
+   "bytes": 26770
+  },
+  {
+   "file": "foto-fb08ac769da1.jpg",
+   "sha256": "fb08ac769da16ee4b9084089ddd9e3cffe3e7fba8baac44016cfe9365f964509",
+   "bytes": 23174
+  },
+  {
+   "file": "foto-2021c9843530.jpg",
+   "sha256": "2021c9843530668ea69534b9d7280c4a61ffcaf5a2f6d535a1a265ad74c912e5",
+   "bytes": 24010
+  },
+  {
+   "file": "foto-99cb9d5a68be.jpg",
+   "sha256": "99cb9d5a68be8bf35c4e4c6ef34fe4911c94044d901f9de89e7b2da02c4d7d0b",
+   "bytes": 23210
+  },
+  {
+   "file": "foto-4749e8d50a63.jpg",
+   "sha256": "4749e8d50a63992ff70beb41deeca615a138b7ff5524e19bec06438ff9c79abc",
+   "bytes": 25146
+  },
+  {
+   "file": "foto-6d05db8926e9.jpg",
+   "sha256": "6d05db8926e930cd9d9e552eb4bdc59e24f5b7e14f2f821bd00e2815b6aa4446",
+   "bytes": 31312
+  },
+  {
+   "file": "foto-775f1b7bbf95.jpg",
+   "sha256": "775f1b7bbf950ed19d9b1f8167ff4be94de1e2aeab3a283fd410b4d0f6067bf9",
+   "bytes": 25310
+  }
+ ],
+ "tips": [
+  {
+   "key": "2026-11-2",
+   "period": "2026-11",
+   "half": 2,
+   "start": "2026-11-16",
+   "end": "2026-11-30",
+   "audience": "50+",
+   "title": "Cuidar de si também é coragem",
+   "subtitle": "Não deixe sua saúde para depois.",
+   "body": "Na correria do dia a dia, é comum adiar os próprios cuidados. Mas cuidar de você também é uma forma de cuidar de quem ama. Reserve um momento nesta semana para agendar uma avaliação de saúde.",
+   "source": "Ministério da Saúde — Saúde do Homem",
+   "packageStatus": "demonstracao",
+   "photoSha256": "367f0a95aa1e3140a0dfcbd876665aa8546e12e71a73f34c0bf445bc039c0447"
+  },
+  {
+   "key": "2026-12-1",
+   "period": "2026-12",
+   "half": 1,
+   "start": "2026-12-01",
+   "end": "2026-12-15",
+   "audience": "30+",
+   "title": "Água sempre por perto",
+   "subtitle": "Pequenas pausas ajudam a cuidar de você no calor.",
+   "body": "Nos dias quentes, é fácil esquecer de beber água. Deixe uma garrafa ao alcance e beba ao longo do dia. Se você recebeu orientação para limitar líquidos, respeite essa orientação.",
+   "source": "Ministério da Saúde — hidratação no verão",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "540510130a6ee052bf7fd436be67eb0bff469d07a2c11c4a4ced80fa29763258"
+  },
+  {
+   "key": "2026-12-2",
+   "period": "2026-12",
+   "half": 2,
+   "start": "2026-12-16",
+   "end": "2026-12-31",
+   "audience": "60+",
+   "title": "Proteja sua pele do sol",
+   "subtitle": "Aproveite os dias de verão com proteção.",
+   "body": "Antes de sair, passe protetor solar nas áreas expostas. Siga as orientações de reaplicação da embalagem. Sua pele merece cuidado também nos dias nublados.",
+   "source": "INCA — prevenção do câncer de pele",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "2c282704ac49ab7b87ee6a840678bf11a0f4eefa9af3d6e444e1db5aa47082b1"
+  },
+  {
+   "key": "2027-01-1",
+   "period": "2027-01",
+   "half": 1,
+   "start": "2027-01-01",
+   "end": "2027-01-15",
+   "audience": "40+",
+   "title": "Um tempo só para você",
+   "subtitle": "Cuidar das emoções também faz parte da rotina.",
+   "body": "Nem todo dia precisa ser cheio de tarefas. Reserve dez minutos hoje para uma atividade tranquila de que você goste. Se a tristeza ou a preocupação persistirem, procure apoio.",
+   "source": "Ministério da Saúde — saúde mental",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "7b92d9571ca634d71e315a15def0f3bdd62dc76966859cd164aaaf60b6ddfaf4"
+  },
+  {
+   "key": "2027-01-2",
+   "period": "2027-01",
+   "half": 2,
+   "start": "2027-01-16",
+   "end": "2027-01-31",
+   "audience": "70+",
+   "title": "Uma noite mais tranquila",
+   "subtitle": "Pequenos hábitos favorecem o descanso.",
+   "body": "Experimente manter um horário parecido para se levantar todos os dias. Uma rotina regular pode ajudar seu sono. Se dormir mal estiver atrapalhando sua vida, converse com a equipe de saúde.",
+   "source": "Ministério da Saúde — sono e saúde da pessoa idosa",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "0afdbe54c958299763829bd989a6bbadbd879ae1dca40a04b96b548649a3c9fd"
+  },
+  {
+   "key": "2027-02-1",
+   "period": "2027-02",
+   "half": 1,
+   "start": "2027-02-01",
+   "end": "2027-02-15",
+   "audience": "50+",
+   "title": "Mais cores no prato",
+   "subtitle": "Comida de verdade pode ser simples e saborosa.",
+   "body": "Que tal acrescentar uma verdura ou um legume à próxima refeição? Escolha algo de que você goste e que caiba no seu orçamento. Respeite as orientações alimentares que já recebeu.",
+   "source": "Ministério da Saúde — Guia Alimentar para a População Brasileira",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "a6e14518441cec9c156b3f46091b3c94587099665126188f65c10a62c8846ebc"
+  },
+  {
+   "key": "2027-02-2",
+   "period": "2027-02",
+   "half": 2,
+   "start": "2027-02-16",
+   "end": "2027-02-28",
+   "audience": "30+",
+   "title": "Movimente-se no seu ritmo",
+   "subtitle": "Um pequeno começo já faz diferença.",
+   "body": "Se for seguro para você, faça uma caminhada curta hoje, em um ritmo confortável. Não precisa competir com ninguém. Se tiver limitações, siga as orientações da sua equipe de saúde.",
+   "source": "Ministério da Saúde — Guia de Atividade Física",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "d7243b2fc675009e66b99b2f283d8a44ee2a9e6e1e35140265c32bd823d42c7c"
+  },
+  {
+   "key": "2027-03-1",
+   "period": "2027-03",
+   "half": 1,
+   "start": "2027-03-01",
+   "end": "2027-03-15",
+   "audience": "40+",
+   "title": "Cuide também da sua visão",
+   "subtitle": "Enxergar bem faz diferença nas pequenas tarefas.",
+   "body": "Se estiver percebendo dificuldade para ler ou enxergar de longe, marque uma avaliação da visão. Não espere que isso atrapalhe ainda mais sua rotina. Perda súbita da visão exige atendimento imediato.",
+   "source": "Conselho Brasileiro de Oftalmologia — saúde dos olhos",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "6c7249019d35461afdd0ca202e297ed6f3101ede2cc8f940c550423562e67248"
+  },
+  {
+   "key": "2027-03-2",
+   "period": "2027-03",
+   "half": 2,
+   "start": "2027-03-16",
+   "end": "2027-03-31",
+   "audience": "60+",
+   "title": "Sua audição merece atenção",
+   "subtitle": "Ouvir bem ajuda a manter as conversas por perto.",
+   "body": "Tem pedido para repetirem frases com frequência? Marque uma avaliação da audição. Cuidar disso pode facilitar suas conversas e ajudar você a participar dos momentos com quem ama.",
+   "source": "Ministério da Saúde — saúde auditiva",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "5a2157e6f557fae574ea84baa4d0d3d8df8f3b999ebe2ac1137302371676b140"
+  },
+  {
+   "key": "2027-04-1",
+   "period": "2027-04",
+   "half": 1,
+   "start": "2027-04-01",
+   "end": "2027-04-15",
+   "audience": "50+",
+   "title": "Não deixe seu retorno para depois",
+   "subtitle": "Organizar os cuidados ajuda a manter a saúde em dia.",
+   "body": "Mesmo quando você se sente bem, vale acompanhar sua saúde. Confira hoje a data do próximo retorno recomendado pela sua equipe. Se não souber quando voltar, pergunte na unidade de saúde.",
+   "source": "Ministério da Saúde — atenção primária",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "fb2b8adcb44516f69199553e88bff7b5733915de63527f119054064c30a096e8"
+  },
+  {
+   "key": "2027-04-2",
+   "period": "2027-04",
+   "half": 2,
+   "start": "2027-04-16",
+   "end": "2027-04-30",
+   "audience": "70+",
+   "title": "Caminhos livres dentro de casa",
+   "subtitle": "Mais segurança para circular com autonomia.",
+   "body": "Observe o caminho entre a cama e o banheiro. Retire um obstáculo que possa causar tropeços, com ajuda se necessário. Um ambiente mais livre ajuda você a se movimentar com segurança.",
+   "source": "Ministério da Saúde — prevenção de quedas",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "fb08ac769da16ee4b9084089ddd9e3cffe3e7fba8baac44016cfe9365f964509"
+  },
+  {
+   "key": "2027-05-1",
+   "period": "2027-05",
+   "half": 1,
+   "start": "2027-05-01",
+   "end": "2027-05-15",
+   "audience": "30+",
+   "title": "Respire longe da fumaça",
+   "subtitle": "Seu bem-estar merece ambientes mais saudáveis.",
+   "body": "Combine com quem mora com você que os espaços internos da casa ficarão livres de fumaça de cigarro. Se você fuma e deseja parar, a unidade de saúde pode oferecer apoio.",
+   "source": "INCA — controle do tabagismo",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "2021c9843530668ea69534b9d7280c4a61ffcaf5a2f6d535a1a265ad74c912e5"
+  },
+  {
+   "key": "2027-05-2",
+   "period": "2027-05",
+   "half": 2,
+   "start": "2027-05-16",
+   "end": "2027-05-31",
+   "audience": "40+",
+   "title": "Uma pausa para os olhos",
+   "subtitle": "Descansar da tela pode trazer mais conforto.",
+   "body": "Durante o uso do celular ou computador, faça uma pausa e olhe para longe por alguns instantes. Se o desconforto nos olhos continuar, procure avaliação.",
+   "source": "Conselho Brasileiro de Oftalmologia — conforto visual",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "99cb9d5a68be8bf35c4e4c6ef34fe4911c94044d901f9de89e7b2da02c4d7d0b"
+  },
+  {
+   "key": "2027-06-1",
+   "period": "2027-06",
+   "half": 1,
+   "start": "2027-06-01",
+   "end": "2027-06-15",
+   "audience": "60+",
+   "title": "Vacinas em dia, cuidado presente",
+   "subtitle": "Confira sua proteção antes dos dias mais frios.",
+   "body": "Separe sua carteira de vacinação e leve à unidade de saúde para conferir quais vacinas são recomendadas para você. Cada pessoa pode precisar de uma proteção diferente.",
+   "source": "Ministério da Saúde — Calendário Nacional de Vacinação",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "4749e8d50a63992ff70beb41deeca615a138b7ff5524e19bec06438ff9c79abc"
+  },
+  {
+   "key": "2027-06-2",
+   "period": "2027-06",
+   "half": 2,
+   "start": "2027-06-16",
+   "end": "2027-06-30",
+   "audience": "50+",
+   "title": "Uma conversa faz bem",
+   "subtitle": "Manter vínculos também é cuidar da saúde.",
+   "body": "Escolha alguém de quem sente saudade e faça uma ligação hoje. Uma conversa pode aproximar vocês e abrir espaço para compartilhar como estão se sentindo.",
+   "source": "OMS — conexão social e bem-estar",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "6d05db8926e930cd9d9e552eb4bdc59e24f5b7e14f2f821bd00e2815b6aa4446"
+  },
+  {
+   "key": "2027-07-1",
+   "period": "2027-07",
+   "half": 1,
+   "start": "2027-07-01",
+   "end": "2027-07-15",
+   "audience": "70+",
+   "title": "Seu sorriso merece cuidado",
+   "subtitle": "Uma rotina simples ajuda a proteger seus dentes.",
+   "body": "Escove os dentes com creme dental com flúor antes de dormir. Se usa prótese, siga as orientações de limpeza que recebeu.",
+   "source": "Ministério da Saúde — saúde bucal",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "775f1b7bbf950ed19d9b1f8167ff4be94de1e2aeab3a283fd410b4d0f6067bf9"
+  },
+  {
+   "key": "2027-07-2",
+   "period": "2027-07",
+   "half": 2,
+   "start": "2027-07-16",
+   "end": "2027-07-31",
+   "audience": "30+",
+   "title": "Menos sal, mais sabor",
+   "subtitle": "Ervas e temperos naturais podem renovar sua comida.",
+   "body": "Experimente temperar a próxima refeição com ervas em vez de acrescentar mais sal.",
+   "source": "Ministério da Saúde — Guia Alimentar",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "a6e14518441cec9c156b3f46091b3c94587099665126188f65c10a62c8846ebc"
+  },
+  {
+   "key": "2027-08-1",
+   "period": "2027-08",
+   "half": 1,
+   "start": "2027-08-01",
+   "end": "2027-08-15",
+   "audience": "40+",
+   "title": "Reserve um momento para respirar",
+   "subtitle": "Uma pausa tranquila cabe na rotina.",
+   "body": "Reserve cinco minutos para descansar em um lugar confortável, sem precisar resolver nenhuma tarefa.",
+   "source": "Ministério da Saúde — saúde mental",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "7b92d9571ca634d71e315a15def0f3bdd62dc76966859cd164aaaf60b6ddfaf4"
+  },
+  {
+   "key": "2027-08-2",
+   "period": "2027-08",
+   "half": 2,
+   "start": "2027-08-16",
+   "end": "2027-08-31",
+   "audience": "70+",
+   "title": "Confira seus remédios",
+   "subtitle": "Uma lista atualizada ajuda nas consultas.",
+   "body": "Anote os nomes dos remédios que usa e leve a lista ao próximo atendimento. Não altere doses por conta própria.",
+   "source": "Ministério da Saúde — uso seguro de medicamentos",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "fb2b8adcb44516f69199553e88bff7b5733915de63527f119054064c30a096e8"
+  },
+  {
+   "key": "2027-09-1",
+   "period": "2027-09",
+   "half": 1,
+   "start": "2027-09-01",
+   "end": "2027-09-15",
+   "audience": "50+",
+   "title": "Falar também é cuidar",
+   "subtitle": "Você não precisa guardar tudo para si.",
+   "body": "Se estiver passando por dias difíceis, converse hoje com alguém de confiança. Se o sofrimento persistir, procure apoio profissional.",
+   "source": "Ministério da Saúde — saúde mental",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "6d05db8926e930cd9d9e552eb4bdc59e24f5b7e14f2f821bd00e2815b6aa4446"
+  },
+  {
+   "key": "2027-09-2",
+   "period": "2027-09",
+   "half": 2,
+   "start": "2027-09-16",
+   "end": "2027-09-30",
+   "audience": "60+",
+   "title": "Um passo de cada vez",
+   "subtitle": "Movimento seguro ajuda na autonomia.",
+   "body": "Escolha uma atividade leve que seja segura para você e pratique no seu ritmo, respeitando as orientações da equipe de saúde.",
+   "source": "Ministério da Saúde — Guia de Atividade Física",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "d7243b2fc675009e66b99b2f283d8a44ee2a9e6e1e35140265c32bd823d42c7c"
+  },
+  {
+   "key": "2027-10-1",
+   "period": "2027-10",
+   "half": 1,
+   "start": "2027-10-01",
+   "end": "2027-10-15",
+   "audience": "40+",
+   "title": "Conheça os sinais do seu corpo",
+   "subtitle": "Mudanças nas mamas merecem atenção.",
+   "body": "Se perceber uma mudança nova nas mamas, procure avaliação sem esperar o próximo exame.",
+   "source": "INCA — detecção precoce do câncer de mama",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "fb2b8adcb44516f69199553e88bff7b5733915de63527f119054064c30a096e8"
+  },
+  {
+   "key": "2027-10-2",
+   "period": "2027-10",
+   "half": 2,
+   "start": "2027-10-16",
+   "end": "2027-10-31",
+   "audience": "30+",
+   "title": "Dê espaço ao descanso",
+   "subtitle": "Uma rotina de sono merece atenção.",
+   "body": "Experimente deixar o celular de lado antes de dormir e reserve esse momento para desacelerar.",
+   "source": "Ministério da Saúde — saúde mental",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "0afdbe54c958299763829bd989a6bbadbd879ae1dca40a04b96b548649a3c9fd"
+  },
+  {
+   "key": "2027-11-1",
+   "period": "2027-11",
+   "half": 1,
+   "start": "2027-11-01",
+   "end": "2027-11-15",
+   "audience": "50+",
+   "title": "Não adie uma conversa de saúde",
+   "subtitle": "Falar sobre mudanças ajuda a buscar cuidado.",
+   "body": "Se notar dificuldade nova para urinar, procure avaliação. Não espere que o problema passe sozinho.",
+   "source": "INCA — saúde do homem",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "5a2157e6f557fae574ea84baa4d0d3d8df8f3b999ebe2ac1137302371676b140"
+  },
+  {
+   "key": "2027-11-2",
+   "period": "2027-11",
+   "half": 2,
+   "start": "2027-11-16",
+   "end": "2027-11-30",
+   "audience": "70+",
+   "title": "Mais luz, menos tropeços",
+   "subtitle": "Um caminho iluminado ajuda na segurança.",
+   "body": "Confira se o trajeto até o banheiro tem iluminação suficiente durante a noite. Peça ajuda para ajustar se precisar.",
+   "source": "Ministério da Saúde — prevenção de quedas",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "fb08ac769da16ee4b9084089ddd9e3cffe3e7fba8baac44016cfe9365f964509"
+  },
+  {
+   "key": "2027-12-1",
+   "period": "2027-12",
+   "half": 1,
+   "start": "2027-12-01",
+   "end": "2027-12-15",
+   "audience": "60+",
+   "title": "Água também nos dias de festa",
+   "subtitle": "Lembre-se de beber água ao longo do dia.",
+   "body": "Deixe água ao alcance durante as festas. Se recebeu orientação para limitar líquidos, respeite essa recomendação.",
+   "source": "Ministério da Saúde — hidratação",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "540510130a6ee052bf7fd436be67eb0bff469d07a2c11c4a4ced80fa29763258"
+  },
+  {
+   "key": "2027-12-2",
+   "period": "2027-12",
+   "half": 2,
+   "start": "2027-12-16",
+   "end": "2027-12-31",
+   "audience": "40+",
+   "title": "Cultive encontros que fazem bem",
+   "subtitle": "Estar perto de quem ama também é cuidado.",
+   "body": "Convide alguém querido para uma conversa tranquila nesta semana, pessoalmente ou por telefone.",
+   "source": "OMS — conexão social",
+   "packageStatus": "revisao_RT",
+   "photoSha256": "6d05db8926e930cd9d9e552eb4bdc59e24f5b7e14f2f821bd00e2815b6aa4446"
+  }
+ ]
+}

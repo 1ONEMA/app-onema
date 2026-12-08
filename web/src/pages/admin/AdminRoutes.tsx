@@ -9,6 +9,7 @@ import { FinancePage, SharesAdminPage, PrimeAdminPage } from './PrimeOps';
 import { UsersPage, AuditPage, BackupsPage } from './System';
 import { CafeAdminPage } from './CafeAdmin';
 import { CampanhasAdminPage } from './Campanhas';
+import { DicasAdminPage } from './Dicas';
 import { PayoutsPage } from './Payouts';
 import { AdminTelePage } from '../tele/TelePages';
 import { PopsLibraryPage } from '../pops/PopsPages';
@@ -40,6 +41,7 @@ export const SECTIONS: { to: string; label: string; roles: Role[]; desc: string 
   { to: 'beneficios', label: 'Voucher e pagamentos', roles: ['AVALIADOR_RT', 'ADMIN_PRIME', 'FINANCEIRO', 'AUDITOR'], desc: 'ONEMA Voucher (conceder benefício), tarifas do checkout, piloto Asaas e comprovantes de cortesia.' },
   { to: 'prime', label: 'PRIME', roles: ['ADMIN_PRIME', 'FINANCEIRO', 'AUDITOR'], desc: 'Parâmetros, catálogo, fornecedor, textos e gates.' },
   { to: 'campanhas', label: 'Campanhas do mês', roles: ['AVALIADOR_RT', 'GESTOR_CONTEUDO', 'ADMIN_ACADEMY', 'ADMIN_PRIME', 'AUDITOR'], desc: 'Campanhas preventivas mensais: prévia dos 12 meses, homologação e liberação do RT.' },
+  { to: 'dicas', label: 'Dicas quinzenais', roles: ['AVALIADOR_RT', 'GESTOR_CONTEUDO', 'ADMIN_ACADEMY', 'ADMIN_PRIME', 'AUDITOR'], desc: 'Dicas de prevenção gratuitas (dias 1 e 16): revisão e liberação do RT.' },
   { to: 'cafe', label: 'Café com a ONEMA', roles: ['GESTOR_CONTEUDO', 'ADMIN_PRIME', 'ADMIN_ACADEMY', 'AUDITOR'], desc: 'Devocional diário: biblioteca anual e publicações por data.' },
   { to: 'usuarios', label: 'Usuários e perfis', roles: ['ADMIN_ACADEMY', 'ADMIN_PRIME', 'AUDITOR'], desc: 'Contas administrativas, especialistas e elegibilidade.' },
   { to: 'backups', label: 'Backups', roles: ['ADMIN_ACADEMY', 'ADMIN_PRIME'], desc: 'Cópias diárias do banco, backup manual e download.' },
@@ -82,6 +84,7 @@ export function AdminRoutes() {
         <Route path="beneficios" element={<BeneficiosPage />} />
         <Route path="cafe" element={<CafeAdminPage />} />
         <Route path="campanhas" element={<CampanhasAdminPage />} />
+        <Route path="dicas" element={<DicasAdminPage />} />
         <Route path="usuarios" element={<UsersPage />} />
         <Route path="auditoria" element={<AuditPage />} />
         <Route path="backups" element={<BackupsPage />} />

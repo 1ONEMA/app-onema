@@ -14,6 +14,7 @@ import { loadOfficialActivities, loadOfficialAssessments, loadOfficialCertificat
 import { CAFE_LAST_BATCH_DATE, importCafeBatches, seedCafeLibrary } from './modules/cafe/routes.ts';
 import { MIGRATIONS } from './db/migrations.ts';
 import { campaignMediaMissing, loadCampaignMedia } from './modules/campanhas/routes.ts';
+import { loadTipMedia, tipMediaMissing } from './modules/dicas/routes.ts';
 import { ROLES, type Role } from './lib/roles.ts';
 import { hashPassword } from './lib/security.ts';
 import { nowIso, randomToken, uid } from './lib/util.ts';
@@ -172,11 +173,24 @@ async function runInit(opts: ReadyOptions): Promise<string[]> {
 /** Mídia das campanhas mensais: carga idempotente onde os arquivos existem (build/servidor próprio); nunca bloqueia a partida. */
 async function ensureCampaignMedia(log: (m: string) => void) {
   try {
-    if (!(await campaignMediaMissing())) return;
-    const r = await loadCampaignMedia();
-    log(`Campanhas: ${r.inserted} arquivos de mídia carregados${r.skipped ? ` (${r.skipped})` : ''}`);
+    if (await campaignMediaMissing()) {
+      const r = await loadCampaignMedia();
+      log(`Campanhas: ${r.inserted} arquivos de mídia carregados${r.skipped ? ` (${r.skipped})` : ''}`);
+    }
   } catch (e: any) {
     console.error(`[bootstrap] Campanhas: falha na carga da mídia (${e?.message}). As campanhas ficam indisponíveis até a próxima publicação.`);
+  }
+  await ensureTipMedia(log);
+}
+
+/** Fotos das dicas quinzenais: mesma regra (idempotente; uma consulta quando já carregadas). */
+async function ensureTipMedia(log: (m: string) => void) {
+  try {
+    if (!(await tipMediaMissing())) return;
+    const r = await loadTipMedia();
+    log(`Dicas quinzenais: ${r.inserted} fotos carregadas${r.skipped ? ` (${r.skipped})` : ''}`);
+  } catch (e: any) {
+    console.error(`[bootstrap] Dicas: falha na carga das fotos (${e?.message}). As dicas ficam indisponíveis até a próxima publicação.`);
   }
 }
 
