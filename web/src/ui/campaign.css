@@ -28,6 +28,14 @@
 .campaign-admin-item summary .badge { margin-top: 4px; }
 
 /* Dica de prevenção da quinzena */
-.tip-photo { display: block; width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; background: #EEF3F8; max-height: 300px; }
+.tip-photo { display: block; width: 100%; height: auto; aspect-ratio: 1 / 1; object-fit: cover; background: #EEF3F8; }
 .tip-subtitle { font-weight: 700; color: var(--deep); }
 .tip-admin-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+
+/* Telas largas: foto inteira (quadrada) ao lado do texto, sem corte e sem ocupar a largura toda. */
+@media (min-width: 600px) {
+  .campaign-card:not(:has(> .campaign-player)), .campaign-player:not(.focus) {
+    display: grid; grid-template-columns: minmax(220px, 340px) 1fr; align-items: start;
+  }
+  .campaign-card .campaign-photo, .campaign-card .tip-photo, .campaign-player .campaign-photo { max-height: none; aspect-ratio: 1 / 1; height: auto; }
+}
