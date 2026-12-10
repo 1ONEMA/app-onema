@@ -47,7 +47,7 @@ export function C05Card() {
       {video && createPortal(<Dialog open={!!video} title="Seu primeiro atendimento com a ONEMA SAÚDE" onClose={() => setVideo(null)}>
         {video && (
           <div className="c05-player">
-            <video controls playsInline preload="metadata" controlsList="nodownload">
+            <video controls playsInline preload="metadata" controlsList="nodownload" onContextMenu={(e) => e.preventDefault()}>
               <source src={video.url} type={video.mime} />
               Seu navegador não reproduz este vídeo.
             </video>
