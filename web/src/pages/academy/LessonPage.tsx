@@ -64,7 +64,7 @@ export function LessonPage() {
           {!l.body && !l.video && <Pending>O conteúdo desta aula ainda não foi disponibilizado (P-006).</Pending>}
           {l.video && (
             <div className="stack">
-              <video ref={videoRef} controls preload="metadata" style={{ width: '100%', borderRadius: 12, background: '#000' }}
+              <video ref={videoRef} controls controlsList="nodownload" onContextMenu={(e) => e.preventDefault()} preload="metadata" style={{ width: '100%', borderRadius: 12, background: '#000' }}
                 onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) { local.current = { percent: Math.max(local.current.percent, (v.currentTime / v.duration) * 100), position: v.currentTime }; } }}
                 onPause={() => save(false)} onEnded={() => save(false)}
                 onLoadedMetadata={(e) => { if (p.lastPosition) e.currentTarget.currentTime = p.lastPosition; }}>
