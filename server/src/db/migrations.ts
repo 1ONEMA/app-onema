@@ -2177,4 +2177,41 @@ CREATE TABLE tip_releases (
   updated_at TEXT NOT NULL
 );
 ` },
+  { name: '038_nfse_prime_one', sql: `
+-- 038: NFS-e de ONEMA PRIME e ONEMA ONE (orientação contábil de 10/12/2026, aprovada pelo RT).
+-- Perfil "Plataforma digital" v2 = v1 + CNAE 6311-9/00 (a v1 não é alterada). Associação v2: PRIME e ONE → Plataforma digital
+-- (desbloqueados); CAT continua em Enfermagem. Versões anteriores ficam preservadas para o histórico.
+ALTER TABLE fiscal_profiles ADD COLUMN cnae TEXT;
+INSERT INTO fiscal_profiles (id, code, version, name, national_code, informed_code, nbs, iss_rate_bp, asaas_default, cnae, created_at) VALUES
+  ('fp-plataforma-v2', 'PLATAFORMA_DIGITAL', 2, 'Plataforma digital', '010301', '01.03.01', '1.1506.21.00', 290, 0, '6311-9/00', '2026-12-10T12:00:00.000Z')
+  ON CONFLICT DO NOTHING;
+INSERT INTO fiscal_cat_mappings (id, version, item_prefix, profile_code, blocked, note, created_at) VALUES
+  ('fm-v2-cat01', 2, 'CAT-01', 'ENFERMAGEM', 0, 'Avaliação de enfermagem', '2026-12-10T12:00:00.000Z'),
+  ('fm-v2-cat02', 2, 'CAT-02', 'ENFERMAGEM', 0, 'Curativos (CAT-02A/B)', '2026-12-10T12:00:00.000Z'),
+  ('fm-v2-cat03', 2, 'CAT-03', 'ENFERMAGEM', 0, 'Medicamentos', '2026-12-10T12:00:00.000Z'),
+  ('fm-v2-cat', 2, 'CAT-', 'ENFERMAGEM', 0, 'Demais CAT assistenciais (dispositivos, respiratórios, monitoramento, orientação e programas), se a natureza for validada', '2026-12-10T12:00:00.000Z'),
+  ('fm-v2-prime', 2, 'PRIME', 'PLATAFORMA_DIGITAL', 0, 'ONEMA PRIME — assinatura mensal (orientação contábil de 10/12/2026)', '2026-12-10T12:00:00.000Z'),
+  ('fm-v2-one', 2, 'ONE', 'PLATAFORMA_DIGITAL', 0, 'ONEMA ONE — taxa da Jornada de Integração (orientação contábil de 10/12/2026)', '2026-12-10T12:00:00.000Z')
+  ON CONFLICT DO NOTHING;
+
+-- Nota fiscal ligada a um "assunto": pedido de cuidado, pagamento PRIME (cobrança) ou pagamento ONE (taxa da Jornada).
+-- patient_id passa a ser o pagador (titular do documento): paciente no cuidado e no PRIME, especialista no ONE.
+ALTER TABLE fiscal_invoices ALTER COLUMN order_id DROP NOT NULL;
+ALTER TABLE fiscal_invoices ADD COLUMN subject_kind TEXT NOT NULL DEFAULT 'CARE_ORDER' CHECK (subject_kind IN ('CARE_ORDER','PRIME_PAYMENT','ONE_PAYMENT'));
+ALTER TABLE fiscal_invoices ADD COLUMN subject_id TEXT;
+UPDATE fiscal_invoices SET subject_id = order_id WHERE subject_id IS NULL;
+ALTER TABLE fiscal_invoices ALTER COLUMN subject_id SET NOT NULL;
+ALTER TABLE fiscal_invoices ADD CONSTRAINT uq_fiscal_invoices_subject UNIQUE (subject_kind, subject_id);
+ALTER TABLE fiscal_invoices ADD CONSTRAINT ck_fiscal_invoices_care_order CHECK (subject_kind <> 'CARE_ORDER' OR order_id IS NOT NULL);
+-- Uma nota por cobrança do Asaas (PRIME/ONE): repetição de webhook nunca duplica.
+CREATE UNIQUE INDEX uq_fiscal_invoices_payment ON fiscal_invoices(asaas_payment_id) WHERE subject_kind <> 'CARE_ORDER';
+CREATE INDEX ix_fiscal_invoices_kind ON fiscal_invoices(subject_kind);
+
+-- Gatilho de emissão por modalidade (assistencial segue em 'nfse_trigger', MANUAL pelo RT).
+-- created_at marca o início da vigência: a recuperação horária não emite para pagamentos anteriores.
+INSERT INTO system_settings (key, value, created_at) VALUES
+  ('nfse_trigger_prime', 'PAGAMENTO_CONFIRMADO', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
+  ('nfse_trigger_one', 'PAGAMENTO_CONFIRMADO', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+  ON CONFLICT (key) DO NOTHING;
+` },
 ];

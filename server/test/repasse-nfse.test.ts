@@ -207,13 +207,11 @@ describe('NFS-e pelo Asaas (ONEMA-INT-001 doc. 06–08)', () => {
     expect((await c.get('/api/admin/finance/reconciliation')).status).toBe(403);
   });
 
-  it('cortesia, PRIME/ONE e item sem associação não emitem; timeout vira envio incerto e só a conciliação decide', async () => {
+  it('cortesia e item sem associação não emitem; timeout vira envio incerto e só a conciliação decide', async () => {
     const { orderId } = await paidAsaasOrder();
     asaasOn({ nfseEnabled: true });
     const fin = await loginAs(app, 'financeiro');
     await run(`UPDATE service_orders SET item_code = 'PAC-01' WHERE id = ?`, orderId);
-    expect((await fin.post(`/api/admin/fiscal/orders/${orderId}/invoice`)).body.error.code).toBe('NFSE_BLOCKED');
-    await run(`UPDATE service_orders SET item_code = 'PRIME' WHERE id = ?`, orderId);
     expect((await fin.post(`/api/admin/fiscal/orders/${orderId}/invoice`)).body.error.code).toBe('NFSE_BLOCKED');
     const real = (await one<any>('SELECT final_price_cents FROM service_orders WHERE id = ?', orderId)).final_price_cents;
     await run(`UPDATE service_orders SET item_code = 'CAT-02A', final_price_cents = 0 WHERE id = ?`, orderId);
