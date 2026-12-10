@@ -61,7 +61,6 @@ export function ReconciliationPanel({ canAct, canTrigger }: { canAct: boolean; c
           <details><summary>Perfis fiscais e associação item → perfil (v{c.mappingVersion})</summary>
             <ul className="small">{c.profiles.map((p: any) => <li key={p.id}>{p.name} v{p.version}: tributação {p.nationalCode} · código {p.informedCode} · NBS {p.nbs} · ISS {p.issRate.toLocaleString('pt-BR')}%{p.cnae ? ` · CNAE ${p.cnae}` : ''}{p.asaasDefault ? ' · padrão Asaas' : ''}</li>)}</ul>
             <ul className="small">{c.mappings.filter((m: any) => m.current).map((m: any) => <li key={m.id}>v{m.version} · {m.prefix}: {m.blocked ? 'bloqueado' : m.profile} — {m.note}</li>)}</ul>
-            {c.mappings.some((m: any) => !m.current) && <p className="small">Versões anteriores da associação ficam preservadas no histórico.</p>}
             <p className="small">{c.note}</p>
           </details>
         </div>
