@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { Client, acceptPartnerTerm, emailOf, loginAs, one, setup } from './helpers.ts';
+import { Client, acceptPartnerTerm, emailOf, loginAs, one, run, setup } from './helpers.ts';
 import { validCpf } from '../src/modules/specialist/routes.ts';
 
 let app: FastifyInstance;
@@ -110,5 +110,13 @@ describe('Candidatura ONEMA ONE', () => {
     expect((await new Client(app).put('/api/specialist/application', FORM)).status).toBe(401);
     const sp = new Client(app); await sp.login(emailOf('especialistaOne'));
     expect((await sp.get('/api/care/specialist/summary')).body.eligible).toBe(true);
+  });
+  it('CPF de rascunho de conta excluída não bloqueia novo cadastro', async () => {
+    const c1 = await newUser('primeira@exemplo.test');
+    expect((await c1.put('/api/specialist/application', FORM)).status).toBe(200);
+    const c2 = await newUser('segunda@exemplo.test');
+    expect((await c2.put('/api/specialist/application', FORM)).body.error.code).toBe('CPF_IN_USE');
+    await run(`UPDATE users SET deleted_at = ? WHERE email = 'primeira@exemplo.test'`, new Date().toISOString());
+    expect((await c2.put('/api/specialist/application', FORM)).status).toBe(200);
   });
 });
