@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useApi, useSubmit } from '../../lib/hooks';
 import { dateTime, money } from '../../lib/format';
 import { Alert, Badge, Button, Empty, ErrorState, Field, Loading, fieldError } from '../../ui/ui';
+import { InvoiceItem } from '../carteira/CourtesyDocument';
 
 const TONE: Record<string, string> = { CONFIRMADO: '', CANCELADO: 'dark', RECUSADO: 'red', BLOQUEADO: 'red', FALHA: 'orange', SALDO_INSUFICIENTE: 'orange', ENVIO_INCERTO: 'orange' };
 const STEPS = [['PROGRAMADO', 'Programado'], ['EM_PROCESSAMENTO', 'Em processamento'], ['PAGO', 'Pago']] as const;
@@ -15,6 +16,22 @@ function dayLabel(d?: string | null, weekday = true) {
   return weekday ? `${br} (${WEEK[new Date(`${d}T12:00:00Z`).getUTCDay()]})` : br;
 }
 const KEY_TYPES = [['CPF', 'CPF (recomendado)'], ['EMAIL', 'E-mail'], ['PHONE', 'Celular'], ['EVP', 'Chave aleatória']] as const;
+
+/** NFS-e da especialista (taxa de integração ONEMA ONE): somente as notas da própria conta. */
+function MyInvoices() {
+  const { data, error, reload } = useApi<{ documents: any[] }>('/api/wallet/fiscal-documents?scope=ESPECIALISTA');
+  const resend = useSubmit();
+  const [sent, setSent] = useState<string | null>(null);
+  return (
+    <section className="flow-card mt">
+      <h2>Minhas notas fiscais</h2>
+      {error ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : !data.documents.length
+        ? <p className="small muted">Nenhuma nota ainda. A NFS-e da taxa de integração ONEMA ONE aparece aqui após a confirmação do pagamento e a autorização da prefeitura.</p>
+        : <ul className="list">{data.documents.map((d) => <InvoiceItem key={d.id} d={d} resend={resend} sent={sent === d.id} onSent={setSent} />)}</ul>}
+      <Alert error={resend.error} />
+    </section>
+  );
+}
 
 /** Repasses da especialista: chave Pix (com verificação forte) e situação de cada repasse. Sem preço do paciente. */
 export function MyPayoutsPage() {
@@ -87,6 +104,7 @@ export function MyPayoutsPage() {
           ))}</ul>
         )}
       </section>
+      <MyInvoices />
       <p><Link to="/especialista">Voltar às ofertas</Link></p>
     </div>
   );

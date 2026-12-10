@@ -16,9 +16,10 @@ const br = (d?: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.s
  * Painel RT › Conciliação (ONEMA-INT-001 doc. 09): pagamentos, repasses e notas com estados separados,
  * filtros, exportação CSV, reprocessamento autorizado e alertas de saldo, prazo e erro.
  */
-export function ReconciliationPanel({ canAct, isAdm }: { canAct: boolean; isAdm: boolean }) {
-  const [f, setF] = useState({ kind: 'PAGAMENTOS' as Kind, status: '', from: '', to: '', q: '' });
-  const qs = new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString();
+export function ReconciliationPanel({ canAct, canTrigger }: { canAct: boolean; canTrigger: boolean }) {
+  const [f, setF] = useState({ kind: 'PAGAMENTOS' as Kind, status: '', from: '', to: '', q: '', tipo: '' });
+  const qs = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && (k !== 'tipo' || f.kind === 'NOTAS')) as [string, string][]).toString();
+  const [edit, setEdit] = useState<{ type: string; trigger: string; note: string } | null>(null);
   const { data, error, loading, reload } = useApi<any>(`/api/admin/finance/reconciliation?${qs}`);
   const cfg = useApi<any>('/api/admin/fiscal/config');
   const act = useSubmit<any>();
@@ -27,6 +28,7 @@ export function ReconciliationPanel({ canAct, isAdm }: { canAct: boolean; isAdm:
     setMsg(null);
     const r = await act.run(method, url, body);
     if (r) { setMsg(r.status ? `${done} Situação: ${r.status}.` : done); reload(); cfg.reload(); }
+    return r;
   }
   const ask = (q: string) => { const v = window.prompt(q); return v && v.trim().length >= 5 ? v.trim() : null; };
   const c = cfg.data;
@@ -35,14 +37,31 @@ export function ReconciliationPanel({ canAct, isAdm }: { canAct: boolean; isAdm:
     <section className="surface">
       {c && (
         <div className="small muted">
-          NFS-e automática: <strong>{c.enabled ? 'ligada' : 'desligada (NFSE_ENABLED)'}</strong> · gatilho: <strong>{c.trigger}</strong> · repasses: <strong>{c.transfersMode === 'ASAAS' ? 'Pix pelo Asaas' : 'manual'}</strong>.
-          {isAdm && <> <Button className="sm secondary" busy={act.busy} onClick={() => {
-            const t = window.prompt(`Gatilho de emissão (${c.triggers.join(', ')}):`, c.trigger); if (!t) return;
-            const n = ask('Regra contábil aprovada (quem aprovou e quando):'); if (n) go('/api/admin/fiscal/trigger', { trigger: t.trim().toUpperCase(), note: n }, 'Gatilho atualizado.', 'PUT');
-          }}>Alterar gatilho</Button></>}
-          <details><summary>Perfis fiscais e associação CAT</summary>
-            <ul className="small">{c.profiles.map((p: any) => <li key={p.id}>{p.name} v{p.version}: tributação {p.nationalCode} · código {p.informedCode} · NBS {p.nbs} · ISS {p.issRate}%{p.asaasDefault ? ' · padrão Asaas' : ''}</li>)}</ul>
-            <ul className="small">{c.mappings.map((m: any) => <li key={m.id}>v{m.version} · {m.prefix}: {m.blocked ? 'bloqueado' : m.profile} — {m.note}</li>)}</ul>
+          NFS-e: <strong>{c.enabled ? 'emissão ligada' : 'desligada (NFSE_ENABLED): nada é enviado ao Asaas'}</strong> · repasses: <strong>{c.transfersMode === 'ASAAS' ? 'Pix pelo Asaas' : 'manual'}</strong>.
+        </div>
+      )}
+      {c?.byType && (
+        <div className="mt">
+          <h3>Gatilhos de emissão por modalidade</h3>
+          <ul className="list nfse-triggers">{c.byType.map((t: any) => (
+            <li key={t.type} className="small">
+              <div className="row between"><strong>{t.label}</strong><Badge tone={t.trigger === 'MANUAL' ? 'orange' : ''}>{t.triggerLabel}</Badge></div>
+              <div className="muted">{t.scope} · perfil fiscal: {t.profile ?? `bloqueado — ${t.blockedReason}`}{t.since && t.trigger !== 'MANUAL' ? ` · vigente desde ${dateTime(t.since)}` : ''}</div>
+              {canTrigger && edit?.type !== t.type && <button type="button" className="linklike" onClick={() => setEdit({ type: t.type, trigger: t.trigger, note: '' })}>Alterar gatilho</button>}
+              {edit && edit.type === t.type && (
+                <form className="form-grid mt" onSubmit={(e) => { e.preventDefault(); go('/api/admin/fiscal/trigger', edit, `Gatilho de ${t.label} atualizado.`, 'PUT').then((r) => { if (r) setEdit(null); }); }}>
+                  <Field label="Gatilho"><select value={edit.trigger} onChange={(e) => setEdit((x) => x && { ...x, trigger: e.target.value })}>
+                    {t.options.map((o: any) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></Field>
+                  <Field label="Regra contábil aprovada (quem aprovou e quando)"><input type="text" value={edit.note} minLength={10} maxLength={500} onChange={(e) => setEdit((x) => x && { ...x, note: e.target.value })} /></Field>
+                  <div className="row"><Button className="sm" busy={act.busy}>Salvar</Button><button type="button" className="btn sm secondary" onClick={() => setEdit(null)}>Cancelar</button></div>
+                </form>
+              )}
+            </li>
+          ))}</ul>
+          <details><summary>Perfis fiscais e associação item → perfil (v{c.mappingVersion})</summary>
+            <ul className="small">{c.profiles.map((p: any) => <li key={p.id}>{p.name} v{p.version}: tributação {p.nationalCode} · código {p.informedCode} · NBS {p.nbs} · ISS {p.issRate.toLocaleString('pt-BR')}%{p.cnae ? ` · CNAE ${p.cnae}` : ''}{p.asaasDefault ? ' · padrão Asaas' : ''}</li>)}</ul>
+            <ul className="small">{c.mappings.filter((m: any) => m.current).map((m: any) => <li key={m.id}>v{m.version} · {m.prefix}: {m.blocked ? 'bloqueado' : m.profile} — {m.note}</li>)}</ul>
+            {c.mappings.some((m: any) => !m.current) && <p className="small">Versões anteriores da associação ficam preservadas no histórico.</p>}
             <p className="small">{c.note}</p>
           </details>
         </div>
@@ -59,6 +78,8 @@ export function ReconciliationPanel({ canAct, isAdm }: { canAct: boolean; isAdm:
       <div className="form-grid mt">
         <Field label="Registro"><select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Kind, status: '' })}>
           <option value="PAGAMENTOS">Pedidos e cobranças</option><option value="REPASSES">Repasses</option><option value="NOTAS">Notas fiscais</option></select></Field>
+        {f.kind === 'NOTAS' && <Field label="Tipo"><select value={f.tipo} onChange={(e) => setF({ ...f, tipo: e.target.value })}><option value="">Todos</option>
+          <option value="ASSISTENCIAL">Serviços assistenciais</option><option value="PRIME">ONEMA PRIME</option><option value="ONE">ONEMA ONE</option></select></Field>}
         <Field label="Situação"><select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}><option value="">Todas</option>
           {STATUS[f.kind].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
         <Field label="De"><input type="date" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></Field>
@@ -87,8 +108,8 @@ export function ReconciliationPanel({ canAct, isAdm }: { canAct: boolean; isAdm:
                 {r.comprovante && <> · <a href={r.comprovante} target="_blank" rel="noopener noreferrer">comprovante</a></>}</div>
             </>}
             {f.kind === 'NOTAS' && <>
-              <div className="row between"><strong>{r.numero ? `NFS-e nº ${r.numero}` : 'NFS-e'} · {r.cat} — {r.servico}</strong><Badge tone={r.status === 'AUTORIZADA' ? '' : r.status === 'ERRO' ? 'red' : 'orange'}>{r.statusLabel}</Badge></div>
-              <div className="muted">Pedido {r.pedido} · {r.beneficiario} · {money(r.valorFiscalCents)} · competência {br(r.competencia)} · {r.perfilFiscal} (associação v{r.associacaoVersao}){r.idAsaas && ` · ${r.idAsaas}`}{r.erro && ` · ${r.erro}`}</div>
+              <div className="row between"><strong>{r.numero ? `NFS-e nº ${r.numero}` : 'NFS-e'} · {r.tipoLabel} · {r.cat} — {r.servico}</strong><Badge tone={r.status === 'AUTORIZADA' ? '' : r.status === 'ERRO' ? 'red' : 'orange'}>{r.statusLabel}</Badge></div>
+              <div className="muted">{r.tipo === 'ASSISTENCIAL' ? 'Pedido' : 'Pagamento'} {r.pedido} · {r.beneficiario} · {money(r.valorFiscalCents)} · competência {br(r.competencia)} · {r.perfilFiscal} (associação v{r.associacaoVersao}){r.idAsaas && ` · ${r.idAsaas}`}{r.erro && ` · ${r.erro}`}</div>
               {r.revisao && <div className="caution">Revisar: {r.revisao}</div>}
               {canAct && <div className="row">
                 {r.status === 'ERRO' && <Button className="sm secondary" busy={act.busy} onClick={() => go(`/api/admin/fiscal/invoices/${r.id}/reprocess`, {}, 'Reprocessamento solicitado.')}>Reprocessar</Button>}

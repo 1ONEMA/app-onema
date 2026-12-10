@@ -6,9 +6,28 @@ import { Alert, Badge, Button, ErrorState, Loading } from '../../ui/ui';
 import { IconDoc } from '../../ui/icons';
 import './courtesy-document.css';
 
+/** Uma NFS-e do titular: PDF/XML só pelo app (autorização por documento) e reenvio ao e-mail da conta. */
+export function InvoiceItem({ d, resend, sent, onSent }: { d: any; resend: ReturnType<typeof useSubmit>; sent: boolean; onSent: (id: string) => void }) {
+  return (
+    <li>
+      <div className="row between"><strong>NFS-e{d.number ? ` nº ${d.number}` : ''}</strong><Badge tone="">{d.statusLabel ?? d.status}</Badge></div>
+      <div className="small muted">{d.service} · {money(d.valueCents)}{d.issuedAt ? ` · ${date(d.issuedAt)}` : ''}</div>
+      {d.pdfUrl ? (
+        <div className="small row">
+          <a href={d.pdfUrl} target="_blank" rel="noopener">Visualizar · Baixar PDF</a>
+          {d.xmlUrl ? <a href={d.xmlUrl} target="_blank" rel="noopener">XML</a> : null}
+          <button type="button" className="linklike" disabled={resend.busy}
+            onClick={async () => { const r = await resend.run('POST', `/api/wallet/fiscal-documents/${d.id}/resend`, {}); if (r) onSent(d.id); }}>Reenviar</button>
+        </div>
+      ) : <div className="small muted">Arquivo disponível após a autorização da prefeitura.</div>}
+      {sent ? <div className="small">Enviado ao seu e-mail.</div> : null}
+    </li>
+  );
+}
+
 /**
  * Carteira Digital — "Minhas notas fiscais e comprovantes" (ONEMA-INT-001 v1.1, seção 08). Disponível a todos os titulares,
- * inclusive não PRIME. NFS-e entra nesta mesma lista quando o fluxo fiscal estiver homologado.
+ * inclusive não PRIME. Lista as NFS-e de atendimentos e das mensalidades ONEMA PRIME e os comprovantes de cortesia.
  */
 export function MyDocuments({ documents }: { documents: any[] }) {
   const fiscal = useApi<{ documents: any[] }>('/api/wallet/fiscal-documents');
@@ -21,21 +40,7 @@ export function MyDocuments({ documents }: { documents: any[] }) {
       <h2><IconDoc /> Minhas notas fiscais e comprovantes</h2>
       {empty ? <p className="muted">Nenhum documento ainda. Notas fiscais e comprovantes de cortesia aparecem aqui após a conclusão e a validação do atendimento.</p> : (
         <ul className="list mt">
-          {invoices.map((d) => (
-            <li key={d.id}>
-              <div className="row between"><strong>NFS-e{d.number ? ` nº ${d.number}` : ''}</strong><Badge tone="">{d.statusLabel ?? d.status}</Badge></div>
-              <div className="small muted">{d.service} · {money(d.valueCents)}{d.issuedAt ? ` · ${date(d.issuedAt)}` : ''}</div>
-              {d.pdfUrl ? (
-                <div className="small row">
-                  <a href={d.pdfUrl} target="_blank" rel="noopener">Visualizar · Baixar PDF</a>
-                  {d.xmlUrl ? <a href={d.xmlUrl} target="_blank" rel="noopener">XML</a> : null}
-                  <button type="button" className="linklike" disabled={resend.busy}
-                    onClick={async () => { const r = await resend.run('POST', `/api/wallet/fiscal-documents/${d.id}/resend`, {}); if (r) setSent(d.id); }}>Reenviar</button>
-                </div>
-              ) : <div className="small muted">Arquivo disponível após a autorização da prefeitura.</div>}
-              {sent === d.id ? <div className="small">Enviado ao seu e-mail.</div> : null}
-            </li>
-          ))}
+          {invoices.map((d) => <InvoiceItem key={d.id} d={d} resend={resend} sent={sent === d.id} onSent={setSent} />)}
           {documents.map((d) => (
             <li key={d.id}>
               <div className="row between"><strong>{d.number}</strong><Badge tone="">{d.status}</Badge></div>

@@ -87,7 +87,7 @@ export function PayoutsPage() {
         </section>
       )}
 
-      {tab === 'conciliacao' && <ReconciliationPanel canAct={isFin || isAdm} isAdm={isAdm} />}
+      {tab === 'conciliacao' && <ReconciliationPanel canAct={isFin || isAdm} canTrigger={isAdm || has('AVALIADOR_RT')} />}
 
       {tab === 'chaves' && (
         <section className="surface">

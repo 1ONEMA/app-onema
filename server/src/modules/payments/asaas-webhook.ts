@@ -4,6 +4,8 @@
  * - Cada evento (id `evt_...`) é processado uma única vez; o Asaas reenvia enquanto não recebe 200.
  * - O estado do pagamento vem SOMENTE daqui (nunca da página de sucesso do navegador).
  * - Valor pago conferido com o pedido; divergência não libera nada e fica registrada.
+ * - PRIME/ONE pagos: a NFS-e é solicitada depois de gravado o pagamento (gatilho automático da modalidade), fora da
+ *   transação do evento; a repetição do evento é DUPLICADO e nunca emite outra nota.
  */
 import type { FastifyInstance } from 'fastify';
 import { config } from '../../config.ts';
@@ -17,7 +19,7 @@ import { applyPaymentEvent as applyAcademyEvent } from '../academy/routes.ts';
 import { confirmCycle, cycleById, notify, paramsById } from '../prime/core.ts';
 import { applyTransferStatus, notifyRole, openChargeback } from '../finance/payouts.ts';
 import { confirmRefund } from '../finance/refunds.ts';
-import { applyInvoiceStatus, flagInvoiceForReview } from '../fiscal/nfse.ts';
+import { applyInvoiceStatus, autoIssueForPayment, flagInvoiceForReview } from '../fiscal/nfse.ts';
 
 const PAID = new Set(['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED']);
 // Vencida (OVERDUE) ainda pode ser paga: só pausa o PRIME. Cobrança removida (DELETED) encerra o pedido.
@@ -52,6 +54,18 @@ export async function handleAsaasEvent(body: any, correlationId: string | null):
   const event = String(body?.event ?? '');
   const p = body?.payment ?? null;
   if (!eventId || !event) return 'IGNORADO_SEM_ID';
+  const outcome = await recordAsaasEvent(body, eventId, event, p, correlationId);
+  // NFS-e automática de PRIME/ONE só depois de o pagamento estar gravado (falha fiscal não afeta o pagamento).
+  if (outcome === 'PRIME_PAGO') {
+    const charge = await one<any>(`SELECT id FROM charges WHERE provider_ref = ? AND status = 'CONFIRMED'`, String(p.id));
+    if (charge) await autoIssueForPayment('PRIME_PAYMENT', charge.id, correlationId);
+  } else if (outcome === 'ACADEMY_CONFIRMED') {
+    await autoIssueForPayment('ONE_PAYMENT', String(p.externalReference).slice(8), correlationId);
+  }
+  return outcome;
+}
+
+async function recordAsaasEvent(body: any, eventId: string, event: string, p: any, correlationId: string | null): Promise<string> {
   return await tx(async () => {
     if (await one('SELECT 1 AS ok FROM asaas_webhook_events WHERE event_id = ?', eventId)) return 'DUPLICADO';
     let outcome = 'IGNORADO';
@@ -125,6 +139,7 @@ async function academyEvent(orderId: string, p: any, kind: string, correlationId
     return 'VALOR_DIVERGENTE';
   }
   const r: any = await applyAcademyEvent({ eventId: `asaas_${p.id}_${kind}`, orderId, type: `PAYMENT_${kind}` }, correlationId);
+  if (kind === 'REFUNDED') await flagInvoiceForReview(orderId, 'Estorno da taxa ONEMA ONE.', correlationId, 'ONE_PAYMENT');
   return r.duplicate || r.ignored ? 'ACADEMY_SEM_MUDANCA' : `ACADEMY_${kind}`;
 }
 
@@ -136,6 +151,8 @@ async function primeEvent(asaasSubId: string, p: any, kind: string, correlationI
   let charge = await one<any>('SELECT * FROM charges WHERE provider_ref = ?', String(p.id));
   if (kind === 'REFUNDED') {
     if (charge && charge.status !== 'REFUNDED') await run(`UPDATE charges SET status = 'REFUNDED' WHERE id = ?`, charge.id);
+    // Estorno não cancela NFS-e automaticamente: só marca para revisão financeira/fiscal.
+    if (charge) await flagInvoiceForReview(charge.id, 'Estorno da mensalidade PRIME.', correlationId, 'PRIME_PAYMENT');
     return charge ? 'PRIME_ESTORNADO' : 'PRIME_SEM_COBRANCA';
   }
   let cycle = await cycleById(sub.current_cycle_id);
