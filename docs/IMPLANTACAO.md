@@ -41,6 +41,11 @@ A inicialização do banco (migrations, seed oficial, segredos internos gerados 
 | `ANTHROPIC_API_KEY` | para a IA da Kary | chave da API da Anthropic (console.anthropic.com). Liga a organização da evolução de enfermagem por IA; sem ela a enfermeira preenche as seções manualmente |
 | `WEB_PUSH_VAPID_PUBLIC_KEY`, `WEB_PUSH_VAPID_PRIVATE_KEY` | para a chamada com o app fechado | par de chaves VAPID gerado uma única vez com `npx web-push generate-vapid-keys` (cole a *Public Key* e a *Private Key*). Sem as duas, a opção "Receber chamadas com o app fechado" some e só a chamada com o app aberto funciona. Trocar as chaves invalida as assinaturas: cada especialista precisa ativar de novo |
 | `WEB_PUSH_SUBJECT` | recomendado | contato do remetente exigido pelos serviços de push, no formato `mailto:contato@seu-dominio` (padrão: o endereço do site) |
+| `ASAAS_PILOT_ONLY` | não | piloto controlado (ONEMA-INT-001): sem a variável, vale `true` com chave de produção — só as contas incluídas em *Gestão › Voucher e pagamentos › Piloto Asaas* recebem cobrança real. `false` abre a cobrança para todos |
+| `NFSE_ENABLED` | para nota fiscal | `true` liga a NFS-e pelo Asaas (gatilho inicial manual, em *Repasses e reembolsos › Conciliação e notas*). Ligar somente depois da conferência contábil dos códigos e do ISS |
+| `ASAAS_TRANSFERS_ENABLED`, `ASAAS_PRODUCTION_APPROVED` | não | repasse por Pix automático pelo Asaas; com chave de produção exige as duas em `true`. Sem elas o Financeiro paga e registra o comprovante |
+| `DAILY_API_KEY` | para vídeo real | chave da API do Daily.co (Desenvolvedores › Chaves de API). Sem ela a chamada de vídeo fica simulada |
+| `TELE_REAL_USE_APPROVED` | para uso clínico | `true` somente com a autorização formal do RT (registrada em 09/12/2026). Sem ela a Telenfermagem aceita apenas contas de teste |
 | `KARY_PROVIDER` | não | `anthropic` para a Kary também responder perguntas livres com IA no chat (além da base aprovada) |
 
    Após o primeiro login do administrador, **remova `BOOTSTRAP_ADMIN_PASSWORD`** do painel (a conta já existe; a variável não altera senhas existentes).
