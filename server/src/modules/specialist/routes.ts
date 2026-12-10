@@ -150,7 +150,7 @@ export async function specialistRoutes(app: FastifyInstance) {
       const cpf = b.cpf ?? (cur ? openField(cur.cpf) : undefined);
       if (!cpf) throw badRequest('VALIDATION', 'Dados inválidos. Revise os campos destacados.', [{ path: 'cpf', message: 'Informe o CPF.' }]);
       const cpfHash = lookupHash('cpf', cpf);
-      if (await one(`SELECT 1 FROM specialist_applications WHERE (cpf_hash = ? OR cpf = ?) AND user_id <> ? AND status <> 'RECUSADA'`, cpfHash, cpf, a.userId)) {
+      if (await one(`SELECT 1 FROM specialist_applications s JOIN users u ON u.id = s.user_id WHERE (s.cpf_hash = ? OR s.cpf = ?) AND s.user_id <> ? AND s.status <> 'RECUSADA' AND u.deleted_at IS NULL`, cpfHash, cpf, a.userId)) {
         throw conflict('CPF_IN_USE', 'Já existe uma candidatura com este CPF. Fale com a Central ONEMA.');
       }
       if (cur) {
