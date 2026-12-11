@@ -1,4 +1,5 @@
-import { createPayment, ensureCustomer } from '../../lib/asaas.ts';
+import { cancelPayment, createPayment, ensureCustomer } from '../../lib/asaas.ts';
+import { ACADEMY_VOUCHER_ITEM, eligibleVoucher, patientVoucherView, releaseVoucherForAcademy, reserveVoucherForAcademy, useVoucherForAcademy } from '../billing/voucher.ts';
 import { cpfSchema } from '../../lib/cpf.ts';
 import type { FastifyInstance } from 'fastify';
 import QRCode from 'qrcode';
@@ -121,6 +122,17 @@ async function attemptPublic(attempt: any, withQuestions: boolean) {
   return base;
 }
 
+/** Voucher da taxa da Jornada (cortesia ou desconto) para exibir à especialista: sem motivo, autor ou subsídio. */
+async function journeyVoucher(partnerId: string, pay: any) {
+  if (pay && ['PENDENTE', 'PAGO'].includes(pay.status) && Number(pay.discount_cents ?? 0) > 0) {
+    const r = await one<any>(`SELECT v.* FROM voucher_redemptions r JOIN vouchers v ON v.id = r.voucher_id WHERE r.academy_order_id = ? AND r.status IN ('RESERVED','USED')`, pay.id);
+    if (r) return patientVoucherView(r, Number(pay.discount_cents));
+  }
+  if (pay?.status === 'PAGO') return null;
+  const ev = await eligibleVoucher(partnerId, ACADEMY_VOUCHER_ITEM, config.academyFeeCents);
+  return ev ? patientVoucherView(ev.voucher, ev.discountCents) : null;
+}
+
 export async function academyRoutes(app: FastifyInstance) {
   // ACA-001/002 - Entrada e Minha Jornada
   app.get('/api/academy/journey', async (req) => {
@@ -135,7 +147,8 @@ export async function academyRoutes(app: FastifyInstance) {
         eligible: a.academyEligible,
         requirePayment: config.academyRequirePayment,
         fee: { amountCents: config.academyFeeCents, currency: 'BRL' },
-        payment: pay ? { id: pay.id, status: pay.status, amountCents: pay.amount_cents, provider: pay.provider, updatedAt: pay.updated_at, paymentUrl: pay.status === 'PENDENTE' ? pay.payment_url ?? null : null } : null,
+        payment: pay ? { id: pay.id, status: pay.status, amountCents: pay.amount_cents, discountCents: Number(pay.discount_cents ?? 0), provider: pay.provider, updatedAt: pay.updated_at, paymentUrl: pay.status === 'PENDENTE' ? pay.payment_url ?? null : null } : null,
+        voucher: await journeyVoucher(a.userId, pay),
         enrollment: enrollment ? { id: enrollment.id, state: enrollment.state, journeyVersion: enrollment.journey_version, startedAt: enrollment.started_at, completedAt: enrollment.completed_at } : null,
         courses,
         certificate: cert,
@@ -628,22 +641,50 @@ export async function academyRoutes(app: FastifyInstance) {
       if (!open && !a.academyEligible) {
         throw forbidden('A ONEMA Academy é liberada depois que a Central ONEMA/RT valida sua candidatura e seus documentos.', 'NOT_ELIGIBLE');
       }
-      let id = open?.id as string | undefined;
-      if (open && (open.status === 'PAGO' || open.payment_url || config.paymentProvider !== 'ASAAS')) return { status: 200, body: { order: open } };
+      if (open?.status === 'PAGO') return { status: 200, body: { order: open } };
+      const fee = config.academyFeeCents;
+      // ONEMA Voucher da taxa da Jornada (cortesia ou desconto), aplicado automaticamente; um voucher por pedido.
+      const ev = open && Number(open.discount_cents ?? 0) > 0 ? null : await eligibleVoucher(a.userId, ACADEMY_VOUCHER_ITEM, fee);
+      let reuse = open;
+      if (open && ev) {
+        // Cobrança criada antes do voucher: cancela no Asaas e refaz com o benefício.
+        if (open.provider === 'ASAAS' && open.provider_ref) await cancelPayment(open.provider_ref);
+        await run(`UPDATE academy_payment_orders SET status = 'CANCELADO', updated_at = ? WHERE id = ? AND status = 'PENDENTE'`, nowIso(), open.id);
+        await audit({ actorId: a.userId, action: 'ACADEMY_PAYMENT_CANCELADO', subjectType: 'academy_order', subjectId: open.id, correlationId: req.correlationId, meta: { reason: 'VOUCHER' } });
+        reuse = null;
+      }
+      let id = reuse?.id as string | undefined;
+      if (reuse && (reuse.payment_url || config.paymentProvider !== 'ASAAS')) return { status: 200, body: { order: reuse } };
       if (!id) {
         id = uid();
         const now = nowIso();
-        await run(`INSERT INTO academy_payment_orders (id, partner_id, amount_cents, currency, status, provider, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`,
-          id, a.userId, config.academyFeeCents, 'BRL', 'PENDENTE', config.paymentProvider, now, now);
-        await audit({ actorId: a.userId, action: 'ACADEMY_ORDER_CREATED', subjectType: 'academy_order', subjectId: id, correlationId: req.correlationId });
+        const discount = ev?.discountCents ?? 0;
+        const amount = fee - discount;
+        const courtesy = !!ev && amount === 0;
+        await tx(async () => {
+          await run(`INSERT INTO academy_payment_orders (id, partner_id, amount_cents, list_price_cents, discount_cents, currency, status, provider, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+            id, a.userId, amount, fee, discount, 'BRL', 'PENDENTE', courtesy ? 'CORTESIA' : config.paymentProvider, now, now);
+          await audit({ actorId: a.userId, action: 'ACADEMY_ORDER_CREATED', subjectType: 'academy_order', subjectId: id!, correlationId: req.correlationId, meta: ev ? { voucher: ev.voucher.code, discountCents: discount } : undefined });
+          if (ev && !(await reserveVoucherForAcademy(ev.voucher.id, id!, discount, a.userId, req.correlationId))) {
+            throw conflict('VOUCHER_UNAVAILABLE', 'O benefício não está mais disponível. Tente novamente.');
+          }
+          if (courtesy) {
+            // Cortesia integral: liberada sem cobrança (sem Asaas e sem NFS-e).
+            await run(`UPDATE academy_payment_orders SET status = 'PAGO', updated_at = ? WHERE id = ?`, nowIso(), id);
+            await useVoucherForAcademy(id!, a.userId, req.correlationId);
+            await audit({ actorId: a.userId, action: 'ACADEMY_PAYMENT_PAGO', subjectType: 'academy_order', subjectId: id!, correlationId: req.correlationId, meta: { provider: 'CORTESIA', voucher: ev!.voucher.code } });
+          }
+        });
+        if (courtesy) return { status: 201, body: { order: await one('SELECT * FROM academy_payment_orders WHERE id = ?', id) } };
       }
       if (config.paymentProvider === 'ASAAS') {
         // Taxa da Jornada paga na página segura do Asaas; a liberação vem pelo webhook.
+        const o = await one<any>('SELECT amount_cents FROM academy_payment_orders WHERE id = ?', id);
         const customer = await ensureCustomer(a.userId, payerCpf);
-        const p = await createPayment({ customer, valueCents: config.academyFeeCents, description: 'ONEMA Academy · Jornada de Integração', externalReference: `academy:${id}` });
+        const p = await createPayment({ customer, valueCents: Number(o.amount_cents), description: 'ONEMA Academy · Jornada de Integração', externalReference: `academy:${id}` });
         await run(`UPDATE academy_payment_orders SET provider = 'ASAAS', provider_ref = ?, payment_url = ?, updated_at = ? WHERE id = ?`, p.id, p.invoiceUrl, nowIso(), id);
       }
-      return { status: open ? 200 : 201, body: { order: await one('SELECT * FROM academy_payment_orders WHERE id = ?', id) } };
+      return { status: reuse ? 200 : 201, body: { order: await one('SELECT * FROM academy_payment_orders WHERE id = ?', id) } };
     });
   });
 
@@ -695,5 +736,7 @@ export async function applyPaymentEvent(ev: { eventId: string; orderId: string; 
   }
   await run('UPDATE academy_payment_orders SET status = ?, provider_ref = COALESCE(?, provider_ref), updated_at = ? WHERE id = ?', t.to, ev.providerRef ?? null, nowIso(), o.id);
   await audit({ actorId: null, action: `ACADEMY_PAYMENT_${t.to}`, subjectType: 'academy_order', subjectId: o.id, correlationId, meta: { provider: o.provider } });
+  if (t.to === 'PAGO') await useVoucherForAcademy(o.id, null, correlationId);
+  if (t.to === 'RECUSADO' || t.to === 'CANCELADO') await releaseVoucherForAcademy(o.id, t.to === 'RECUSADO' ? 'PAGAMENTO_RECUSADO' : 'PAGAMENTO_CANCELADO', null, correlationId);
   return { duplicate: false, order: { id: o.id, status: t.to } };
 }

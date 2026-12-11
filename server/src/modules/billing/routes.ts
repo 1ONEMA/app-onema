@@ -14,9 +14,12 @@ import { nowIso, uid } from '../../lib/util.ts';
 import { offerByCode } from '../care/catalog.ts';
 import { bandsProblem, checkoutOptions, currentFees, feeView } from './fees.ts';
 import { documentView, issuePendingCourtesyReceipts } from './documents.ts';
-import { VOUCHER_KINDS, VOUCHER_REASONS, expireVouchers, refreshVoucherStatus, voucherDiscount, voucherEvent } from './voucher.ts';
+import { ACADEMY_VOUCHER_ITEM, ACADEMY_VOUCHER_LABEL, VOUCHER_KINDS, VOUCHER_REASONS, expireVouchers, refreshVoucherStatus, voucherDiscount, voucherEvent } from './voucher.ts';
 
 const RT_CEO = ['AVALIADOR_RT', 'ADMIN_PRIME'] as const;
+const PATIENT_SQL = `EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = 'PACIENTE')`;
+/** Especialista ou candidata (taxa da Jornada de Integração). */
+const SPECIALIST_SQL = `(EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = 'ESPECIALISTA') OR EXISTS (SELECT 1 FROM specialist_applications s WHERE s.user_id = u.id))`;
 const READERS = ['AVALIADOR_RT', 'ADMIN_PRIME', 'FINANCEIRO', 'AUDITOR'] as const;
 const idParam = z.object({ id: z.string().uuid() });
 const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida (AAAA-MM-DD).');
@@ -24,6 +27,17 @@ const todaySP = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Americ
 
 /** Impacto antes de autorizar: quanto o cliente paga (antes do cartão), repasse integral e saldo antes de custos. */
 async function impact(itemCode: string, kind: string, value: number) {
+  if (itemCode.toUpperCase() === ACADEMY_VOUCHER_ITEM) {
+    // Taxa da Jornada de Integração (ONEMA ONE): sem repasse; paga pela especialista.
+    const price = config.academyFeeCents;
+    const discount = voucherDiscount({ kind, value }, price);
+    const clientPays = price - discount;
+    return {
+      itemCode: ACADEMY_VOUCHER_ITEM, itemName: ACADEMY_VOUCHER_LABEL, academy: true, priceCents: price, discountCents: discount, clientPaysCents: clientPays,
+      payoutCents: 0, balanceCents: clientPays, subsidyCents: 0, courtesy: clientPays === 0,
+      cardExample: clientPays > 0 ? checkoutOptions(clientPays, await currentFees()).find((o) => o.modality === 'CREDIT' && o.available) ?? null : null,
+    };
+  }
   const offer = await offerByCode(itemCode, nowIso());
   if (!offer || !offer.item.active) throw unprocessable('ITEM_NOT_ELIGIBLE', 'Serviço (CAT) não encontrado ou inativo no catálogo.');
   const price: number = offer.version.price_cents;
@@ -122,12 +136,12 @@ export async function billingAdminRoutes(app: FastifyInstance) {
   });
 
   // ---------- ONEMA Voucher ----------
-  /** Busca do cadastro (paciente ou responsável) por nome, e-mail ou ID. */
+  /** Busca do cadastro (paciente ou responsável; especialista/candidata para a Jornada de Integração) por nome, e-mail ou ID. */
   app.get('/api/admin/billing/patients', async (req) => {
     requireRoles(req, [...RT_CEO]);
-    const { q } = parse(z.object({ q: z.string().trim().min(2).max(80) }), req.query);
+    const { q, scope } = parse(z.object({ q: z.string().trim().min(2).max(80), scope: z.enum(['PACIENTE', 'ESPECIALISTA']).default('PACIENTE') }), req.query);
     const like = `%${q.toLowerCase()}%`;
-    const rows = await all<any>(`SELECT u.id, u.name, u.email FROM users u WHERE EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = 'PACIENTE')
+    const rows = await all<any>(`SELECT u.id, u.name, u.email FROM users u WHERE u.deleted_at IS NULL AND ${scope === 'ESPECIALISTA' ? SPECIALIST_SQL : PATIENT_SQL}
       AND (lower(u.name) LIKE ? OR lower(u.email) LIKE ? OR u.id = ?) ORDER BY u.name LIMIT 20`, like, like, q);
     return { patients: rows };
   });
@@ -150,8 +164,9 @@ export async function billingAdminRoutes(app: FastifyInstance) {
     checkValue(b);
     const validFrom = b.validFrom ?? todaySP();
     if (b.validTo < validFrom) throw unprocessable('INVALID_DATES', 'A data final deve ser igual ou posterior à inicial.');
-    const ben = await one<any>(`SELECT u.id FROM users u WHERE u.id = ? AND EXISTS (SELECT 1 FROM user_roles r WHERE r.user_id = u.id AND r.role = 'PACIENTE')`, b.beneficiaryId);
-    if (!ben) throw unprocessable('BENEFICIARY_NOT_FOUND', 'Selecione um cadastro de paciente existente.');
+    const academy = b.itemCode.toUpperCase() === ACADEMY_VOUCHER_ITEM;
+    const ben = await one<any>(`SELECT u.id FROM users u WHERE u.id = ? AND ${academy ? SPECIALIST_SQL : PATIENT_SQL}`, b.beneficiaryId);
+    if (!ben) throw unprocessable('BENEFICIARY_NOT_FOUND', academy ? 'Selecione um cadastro de especialista (ou candidata) existente.' : 'Selecione um cadastro de paciente existente.');
     if (b.responsibleId && !(await one('SELECT 1 AS ok FROM users WHERE id = ?', b.responsibleId))) throw unprocessable('RESPONSIBLE_NOT_FOUND', 'Responsável não encontrado.');
     const imp = await impact(b.itemCode, b.kind, b.value);
     // Saldo negativo exige confirmação explícita e registro do subsídio ONEMA.
@@ -187,8 +202,10 @@ export async function billingAdminRoutes(app: FastifyInstance) {
     if (!v) throw notFound();
     const events = await all<any>(`SELECT e.action, e.order_id, e.meta_json, e.created_at, u.name AS actor FROM voucher_events e LEFT JOIN users u ON u.id = e.actor_id
       WHERE e.voucher_id = ? ORDER BY e.created_at`, id);
-    const redemptions = await all<any>(`SELECT r.order_id, r.discount_cents, r.subsidy_cents, r.status, r.release_reason, r.created_at, o.item_code, o.status AS order_status
-      FROM voucher_redemptions r JOIN service_orders o ON o.id = r.order_id WHERE r.voucher_id = ? ORDER BY r.created_at`, id);
+    const redemptions = await all<any>(`SELECT COALESCE(r.order_id, r.academy_order_id) AS order_id, r.discount_cents, r.subsidy_cents, r.status, r.release_reason, r.created_at,
+        COALESCE(o.item_code, CASE WHEN r.academy_order_id IS NOT NULL THEN 'Jornada de Integração' END) AS item_code, COALESCE(o.status, ao.status) AS order_status
+      FROM voucher_redemptions r LEFT JOIN service_orders o ON o.id = r.order_id LEFT JOIN academy_payment_orders ao ON ao.id = r.academy_order_id
+      WHERE r.voucher_id = ? ORDER BY r.created_at`, id);
     return { voucher: adminVoucherView(v), events: events.map((e) => ({ ...e, meta: e.meta_json ? JSON.parse(e.meta_json) : null })), redemptions };
   });
 

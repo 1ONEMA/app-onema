@@ -58,7 +58,7 @@ function Vouchers({ canEdit }: { canEdit: boolean }) {
           <div className="table-wrap"><table>
             <thead><tr><th>ID</th><th>Beneficiário</th><th>Serviço</th><th>Tipo</th><th>Validade</th><th>Usos</th><th>Status</th><th /></tr></thead>
             <tbody>{data.vouchers.map((v: any) => (
-              <tr key={v.id}><td className="mono">{v.code}</td><td>{v.beneficiary.name}<div className="small muted">{v.beneficiary.email}</div></td><td>{v.itemCode}</td>
+              <tr key={v.id}><td className="mono">{v.code}</td><td>{v.beneficiary.name}<div className="small muted">{v.beneficiary.email}</div></td><td>{v.itemCode === 'ACADEMY_JORNADA' ? 'Jornada de Integração' : v.itemCode}</td>
                 <td>{KIND_LABEL[v.kind]}{v.kind === 'PERCENTUAL' ? ` · ${bpsPct(v.value)}` : v.kind === 'VALOR_FIXO' ? ` · ${money(v.value)}` : ''}</td>
                 <td className="nowrap">{date(`${v.validFrom}T12:00:00Z`)} a {date(`${v.validTo}T12:00:00Z`)}</td><td>{v.used}/{v.maxUses}{v.reserved ? ` (+${v.reserved} reservado)` : ''}</td>
                 <td><Badge tone={STATUS_TONE[v.status]}>{STATUS_LABEL[v.status]}</Badge></td><td><button className="linklike" onClick={() => setOpen(v.id)}>Detalhes</button></td></tr>
@@ -78,7 +78,9 @@ function Vouchers({ canEdit }: { canEdit: boolean }) {
 
 function GrantForm({ onDone }: { onDone: () => void }) {
   const [search, setSearch] = useState('');
-  const { data: found } = useApi<any>(search.trim().length >= 2 ? `/api/admin/billing/patients?q=${encodeURIComponent(search.trim())}` : null);
+  const [target, setTarget] = useState<'CAT' | 'ACADEMY'>('CAT');
+  const academy = target === 'ACADEMY';
+  const { data: found } = useApi<any>(search.trim().length >= 2 ? `/api/admin/billing/patients?q=${encodeURIComponent(search.trim())}${academy ? '&scope=ESPECIALISTA' : ''}` : null);
   const [beneficiary, setBeneficiary] = useState<any>(null);
   const [responsible, setResponsible] = useState<any>(null);
   const [respSearch, setRespSearch] = useState('');
@@ -94,16 +96,17 @@ function GrantForm({ onDone }: { onDone: () => void }) {
   const preview = useSubmit<any>();
   const save = useSubmit<any>();
   const [impact, setImpact] = useState<any>(null);
+  const code = academy ? 'ACADEMY_JORNADA' : itemCode.trim().toUpperCase();
   const numValue = kind === 'PERCENTUAL' ? pctToBps(value || '0') : kind === 'VALOR_FIXO' ? reais(value || '0') : 0;
   async function calc() {
-    const r = await preview.run('POST', '/api/admin/vouchers/preview', { itemCode: itemCode.trim().toUpperCase(), kind, value: numValue });
+    const r = await preview.run('POST', '/api/admin/vouchers/preview', { itemCode: code, kind, value: numValue });
     if (r) { setImpact(r.impact); setConfirmSubsidy(false); }
   }
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!beneficiary) return;
     const r = await save.run('POST', '/api/admin/vouchers', {
-      beneficiaryId: beneficiary.id, responsibleId: responsible?.id ?? null, itemCode: itemCode.trim().toUpperCase(), kind, value: numValue,
+      beneficiaryId: beneficiary.id, responsibleId: responsible?.id ?? null, itemCode: code, kind, value: numValue,
       validTo, maxUses, reasonCategory, reasonText, confirmSubsidy,
     });
     if (r) onDone();
@@ -111,7 +114,13 @@ function GrantForm({ onDone }: { onDone: () => void }) {
   const negative = impact && impact.balanceCents < 0;
   return (
     <form onSubmit={submit}>
-      <Field label="Beneficiário (cadastro existente)" hint="Busque por nome, e-mail ou ID.">
+      <Field label="Benefício para">
+        <select value={target} onChange={(e) => { setTarget(e.target.value as 'CAT' | 'ACADEMY'); setBeneficiary(null); setResponsible(null); setImpact(null); }}>
+          <option value="CAT">Serviço do catálogo (CAT)</option>
+          <option value="ACADEMY">ONEMA Academy · Jornada de Integração (ONEMA ONE)</option>
+        </select>
+      </Field>
+      <Field label={academy ? 'Especialista (cadastro existente)' : 'Beneficiário (cadastro existente)'} hint="Busque por nome, e-mail ou ID.">
         {beneficiary ? <div className="row between"><span><strong>{beneficiary.name}</strong> · {beneficiary.email}</span><button type="button" className="linklike" onClick={() => setBeneficiary(null)}>Trocar</button></div> : (
           <>
             <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Nome, e-mail ou ID" />
@@ -119,18 +128,20 @@ function GrantForm({ onDone }: { onDone: () => void }) {
           </>
         )}
       </Field>
-      <Field label="Responsável autorizado (opcional)" hint="Pode usar o benefício pelo próprio acesso.">
+      {!academy && <Field label="Responsável autorizado (opcional)" hint="Pode usar o benefício pelo próprio acesso.">
         {responsible ? <div className="row between"><span>{responsible.name} · {responsible.email}</span><button type="button" className="linklike" onClick={() => setResponsible(null)}>Remover</button></div> : (
           <>
             <input type="search" value={respSearch} onChange={(e) => setRespSearch(e.target.value)} placeholder="Nome, e-mail ou ID" />
             {respFound?.patients?.length > 0 && <ul className="list">{respFound.patients.map((p: any) => <li key={p.id}><button type="button" className="linklike" onClick={() => setResponsible(p)}>{p.name} · {p.email}</button></li>)}</ul>}
           </>
         )}
-      </Field>
+      </Field>}
       <div className="two">
-        <Field label="Serviço (CAT)" hint="O preço-base do catálogo não muda." error={fieldError(save.error ?? preview.error, 'itemCode')}>
-          <input value={itemCode} onChange={(e) => { setItemCode(e.target.value); setImpact(null); }} placeholder="CAT-02A" />
-        </Field>
+        {academy ? <Field label="Serviço"><input value="Jornada de Integração (ONEMA ONE)" readOnly /></Field> : (
+          <Field label="Serviço (CAT)" hint="O preço-base do catálogo não muda." error={fieldError(save.error ?? preview.error, 'itemCode')}>
+            <input value={itemCode} onChange={(e) => { setItemCode(e.target.value); setImpact(null); }} placeholder="CAT-02A" />
+          </Field>
+        )}
         <Field label="Tipo">
           <select value={kind} onChange={(e) => { setKind(e.target.value); setImpact(null); }}>{Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         </Field>
@@ -154,8 +165,8 @@ function GrantForm({ onDone }: { onDone: () => void }) {
         <div className="price-box mt">
           <div className="price-line"><span>{impact.itemCode} · {impact.itemName}</span><strong>{money(impact.priceCents)}</strong></div>
           <div className="price-line"><span>Benefício</span><strong>− {money(impact.discountCents)}</strong></div>
-          <div className="price-line"><span>Cliente paga antes de cartão</span><strong>{money(impact.clientPaysCents)}</strong></div>
-          <div className="price-line"><span>Repasse especialista (integral)</span><strong>{money(impact.payoutCents)}</strong></div>
+          <div className="price-line"><span>{impact.academy ? 'Especialista paga antes de cartão' : 'Cliente paga antes de cartão'}</span><strong>{money(impact.clientPaysCents)}</strong></div>
+          {!impact.academy && <div className="price-line"><span>Repasse especialista (integral)</span><strong>{money(impact.payoutCents)}</strong></div>}
           <div className="price-line total"><span>Saldo antes de custos</span><strong>{money(impact.balanceCents)}</strong></div>
           {negative && (
             <label className="choice mandatory mt">
@@ -190,7 +201,7 @@ function VoucherDetail({ id, canEdit, onChange }: { id: string; canEdit: boolean
         <dt>ID</dt><dd className="mono">{v.code}</dd>
         <dt>Status</dt><dd><Badge tone={STATUS_TONE[v.status]}>{STATUS_LABEL[v.status]}</Badge></dd>
         <dt>Beneficiário</dt><dd>{v.beneficiary.name}{v.responsible ? ` · responsável: ${v.responsible.name}` : ''}</dd>
-        <dt>Serviço</dt><dd>{v.itemCode} · {KIND_LABEL[v.kind]}</dd>
+        <dt>Serviço</dt><dd>{v.itemCode === 'ACADEMY_JORNADA' ? 'Jornada de Integração (ONEMA ONE)' : v.itemCode} · {KIND_LABEL[v.kind]}</dd>
         <dt>Motivo (interno)</dt><dd>{REASON_LABEL[v.reasonCategory]} — {v.reasonText}</dd>
         {v.preview && <><dt>Impacto autorizado</dt><dd>Cliente {money(v.preview.clientPaysCents)} · repasse {money(v.preview.payoutCents)} · saldo {money(v.preview.balanceCents)}{v.subsidyConfirmed ? ' · subsídio confirmado' : ''}</dd></>}
         <dt>Concedido por</dt><dd>{v.createdBy} · {dateTime(v.createdAt)}</dd>

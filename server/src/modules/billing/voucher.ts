@@ -73,36 +73,62 @@ export const patientVoucherView = (v: any, discountCents: number) => ({
   code: v.code, kind: v.kind, discountCents, label: v.kind === 'CORTESIA_INTEGRAL' ? 'Cortesia integral' : v.kind === 'PERCENTUAL' ? `${(v.value / 100).toLocaleString('pt-BR')}% de desconto` : 'Desconto ONEMA',
 });
 
+/** Alvo do uso: pedido assistencial (service_orders) ou pedido da Jornada de Integração (academy_payment_orders). */
+type Target = { col: 'order_id' | 'academy_order_id'; id: string; subject: 'service_order' | 'academy_order' };
+const careTarget = (id: string): Target => ({ col: 'order_id', id, subject: 'service_order' });
+const academyTarget = (id: string): Target => ({ col: 'academy_order_id', id, subject: 'academy_order' });
+const eventRef = (t: Target) => (t.col === 'order_id' ? { orderId: t.id, meta: {} } : { orderId: null, meta: { academyOrderId: t.id } });
+
 /** Reserva atômica dentro da transação do pedido (bloqueia o voucher; impede uso concorrente acima do limite). */
-export async function reserveVoucher(voucherId: string, orderId: string, discountCents: number, subsidyCents: number, actorId: string, correlationId: string | null) {
+async function reserveFor(t: Target, voucherId: string, discountCents: number, subsidyCents: number, actorId: string, correlationId: string | null) {
   const v = await one<any>('SELECT * FROM vouchers WHERE id = ? FOR UPDATE', voucherId);
   const taken = Number((await one<any>(`SELECT COUNT(*) AS n FROM voucher_redemptions WHERE voucher_id = ? AND status IN ('RESERVED','USED')`, voucherId))!.n);
   if (!v || v.status !== 'ATIVO' || taken >= v.max_uses) return false;
   const now = nowIso();
-  await run(`INSERT INTO voucher_redemptions (id, voucher_id, order_id, discount_cents, subsidy_cents, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`,
-    uid(), voucherId, orderId, discountCents, subsidyCents, 'RESERVED', now, now);
+  await run(`INSERT INTO voucher_redemptions (id, voucher_id, ${t.col}, discount_cents, subsidy_cents, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)`,
+    uid(), voucherId, t.id, discountCents, subsidyCents, 'RESERVED', now, now);
   await refreshVoucherStatus(voucherId);
-  await voucherEvent(voucherId, 'RESERVADO', actorId, { discountCents }, orderId);
-  await audit({ actorId, action: 'VOUCHER_RESERVADO', subjectType: 'service_order', subjectId: orderId, correlationId, meta: { voucher: v.code } });
+  const ref = eventRef(t);
+  await voucherEvent(voucherId, 'RESERVADO', actorId, { discountCents, ...ref.meta }, ref.orderId);
+  await audit({ actorId, action: 'VOUCHER_RESERVADO', subjectType: t.subject, subjectId: t.id, correlationId, meta: { voucher: v.code } });
   return true;
 }
 
 /** Consumo na confirmação do pedido (pagamento confirmado ou cortesia autorizada). */
-export async function useVoucherForOrder(orderId: string, actorId: string | null, correlationId: string | null) {
-  const r = await one<any>(`SELECT * FROM voucher_redemptions WHERE order_id = ? AND status = 'RESERVED'`, orderId);
+async function useFor(t: Target, actorId: string | null, correlationId: string | null) {
+  const r = await one<any>(`SELECT * FROM voucher_redemptions WHERE ${t.col} = ? AND status = 'RESERVED'`, t.id);
   if (!r) return;
   await run(`UPDATE voucher_redemptions SET status = 'USED', updated_at = ? WHERE id = ?`, nowIso(), r.id);
   await refreshVoucherStatus(r.voucher_id);
-  await voucherEvent(r.voucher_id, 'UTILIZADO', actorId, {}, orderId);
-  await audit({ actorId, action: 'VOUCHER_UTILIZADO', subjectType: 'service_order', subjectId: orderId, correlationId });
+  const ref = eventRef(t);
+  await voucherEvent(r.voucher_id, 'UTILIZADO', actorId, ref.meta, ref.orderId);
+  await audit({ actorId, action: 'VOUCHER_UTILIZADO', subjectType: t.subject, subjectId: t.id, correlationId });
 }
 
 /** Liberação da reserva (desistência, falha ou cobrança removida). Uso já consumido não volta sozinho. */
-export async function releaseVoucherForOrder(orderId: string, reason: string, actorId: string | null, correlationId: string | null) {
-  const r = await one<any>(`SELECT * FROM voucher_redemptions WHERE order_id = ? AND status = 'RESERVED'`, orderId);
+async function releaseFor(t: Target, reason: string, actorId: string | null, correlationId: string | null) {
+  const r = await one<any>(`SELECT * FROM voucher_redemptions WHERE ${t.col} = ? AND status = 'RESERVED'`, t.id);
   if (!r) return;
   await run(`UPDATE voucher_redemptions SET status = 'RELEASED', release_reason = ?, updated_at = ? WHERE id = ?`, reason, nowIso(), r.id);
   await refreshVoucherStatus(r.voucher_id);
-  await voucherEvent(r.voucher_id, 'RESERVA_LIBERADA', actorId, { reason }, orderId);
-  await audit({ actorId, action: 'VOUCHER_LIBERADO', subjectType: 'service_order', subjectId: orderId, correlationId, meta: { reason } });
+  const ref = eventRef(t);
+  await voucherEvent(r.voucher_id, 'RESERVA_LIBERADA', actorId, { reason, ...ref.meta }, ref.orderId);
+  await audit({ actorId, action: 'VOUCHER_LIBERADO', subjectType: t.subject, subjectId: t.id, correlationId, meta: { reason } });
 }
+
+export const reserveVoucher = (voucherId: string, orderId: string, discountCents: number, subsidyCents: number, actorId: string, correlationId: string | null) =>
+  reserveFor(careTarget(orderId), voucherId, discountCents, subsidyCents, actorId, correlationId);
+export const useVoucherForOrder = (orderId: string, actorId: string | null, correlationId: string | null) => useFor(careTarget(orderId), actorId, correlationId);
+export const releaseVoucherForOrder = (orderId: string, reason: string, actorId: string | null, correlationId: string | null) =>
+  releaseFor(careTarget(orderId), reason, actorId, correlationId);
+
+/** Mesmo ciclo (reserva → uso/liberação) para o pedido da Jornada de Integração (ONEMA ONE). */
+export const reserveVoucherForAcademy = (voucherId: string, academyOrderId: string, discountCents: number, actorId: string, correlationId: string | null) =>
+  reserveFor(academyTarget(academyOrderId), voucherId, discountCents, 0, actorId, correlationId);
+export const useVoucherForAcademy = (academyOrderId: string, actorId: string | null, correlationId: string | null) => useFor(academyTarget(academyOrderId), actorId, correlationId);
+export const releaseVoucherForAcademy = (academyOrderId: string, reason: string, actorId: string | null, correlationId: string | null) =>
+  releaseFor(academyTarget(academyOrderId), reason, actorId, correlationId);
+
+/** Código do item da taxa da Jornada de Integração (ONEMA ONE) usado no voucher. */
+export const ACADEMY_VOUCHER_ITEM = 'ACADEMY_JORNADA';
+export const ACADEMY_VOUCHER_LABEL = 'ONEMA Academy · Jornada de Integração (ONEMA ONE)';
