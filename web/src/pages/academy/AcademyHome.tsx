@@ -24,6 +24,10 @@ export function AcademyHome() {
   const approved = j.courses.filter((c: any) => c.state === 'APROVADO').length;
   const paid = j.payment?.status === 'PAGO';
   const needsPayment = j.requirePayment && !paid;
+  // ONEMA Voucher (cortesia ou desconto) da taxa da Jornada, aplicado automaticamente no pedido.
+  const voucherNew = !!j.voucher && !paid && !(j.payment?.status === 'PENDENTE' && j.payment.discountCents > 0);
+  const due = j.payment?.status === 'PENDENTE' && !voucherNew ? j.payment.amountCents : Math.max(0, j.fee.amountCents - (j.voucher?.discountCents ?? 0));
+  const courtesy = !!j.voucher && due === 0;
 
   async function createOrder() {
     const r = await order.run('POST', '/api/academy/payment-orders', cpf ? { payerCpf: cpf } : {}, { idempotent: true });
@@ -51,15 +55,16 @@ export function AcademyHome() {
               <li>
                 <strong>Taxa de acesso à Jornada de Integração:</strong> {money(j.fee.amountCents)}{' '}
                 {j.payment ? <Badge tone={paid ? '' : j.payment.status === 'PENDENTE' ? 'orange' : 'red'}>{label(j.payment.status)}</Badge> : <Badge tone="dark">Não iniciado</Badge>}
+                {j.voucher && <div className="price-line"><span>ONEMA Voucher · {j.voucher.label}</span><strong>− {money(j.voucher.discountCents)}</strong></div>}
                 <p className="small muted mb0">O pagamento libera o acesso comercial aos quatro cursos. Não equivale a aprovação, certificado ou aptidão.</p>
                 <Alert error={order.error || pay.error} />
                 {!j.eligible && !j.payment && <p className="small muted mb0">O pagamento fica disponível depois que a Central ONEMA/RT valida sua candidatura.</p>}
-                {j.eligible && asaasMode && !paid && !j.payment?.paymentUrl && <AsaasNotice error={order.error} cpf={cpf} setCpf={setCpf} />}
-                {j.eligible && (!j.payment || ['RECUSADO', 'CANCELADO', 'ESTORNADO'].includes(j.payment.status) || (asaasMode && j.payment.status === 'PENDENTE' && !j.payment.paymentUrl)) && (
-                  <Button className="mt" busy={order.busy} onClick={createOrder}>{asaasMode ? `Pagar ${money(j.fee.amountCents)}` : `Gerar pedido de ${money(j.fee.amountCents)}`}</Button>
+                {j.eligible && asaasMode && !paid && !courtesy && (voucherNew || !j.payment?.paymentUrl) && <AsaasNotice error={order.error} cpf={cpf} setCpf={setCpf} />}
+                {j.eligible && (voucherNew || !j.payment || ['RECUSADO', 'CANCELADO', 'ESTORNADO'].includes(j.payment.status) || (asaasMode && j.payment.status === 'PENDENTE' && !j.payment.paymentUrl)) && (
+                  <Button className="mt" busy={order.busy} onClick={createOrder}>{courtesy ? 'Ativar cortesia' : asaasMode ? `Pagar ${money(due)}` : `Gerar pedido de ${money(due)}`}</Button>
                 )}
-                {asaasMode && j.payment?.status === 'PENDENTE' && j.payment.paymentUrl && <PendingPayment url={j.payment.paymentUrl} onPoll={reload} what="acesso à Jornada" />}
-                {!asaasMode && j.payment?.status === 'PENDENTE' && (
+                {asaasMode && !voucherNew && j.payment?.status === 'PENDENTE' && j.payment.paymentUrl && <PendingPayment url={j.payment.paymentUrl} onPoll={reload} what="acesso à Jornada" />}
+                {!asaasMode && !voucherNew && j.payment?.status === 'PENDENTE' && (
                   <div className="surface mt" style={{ background: '#FFFBF3' }}>
                     <span className="demo-flag">SANDBOX</span>
                     <p className="small">Integração com gateway real não autorizada nesta entrega (P-009). Simule o retorno do provedor:</p>

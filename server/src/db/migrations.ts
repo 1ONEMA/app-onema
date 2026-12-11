@@ -2214,4 +2214,13 @@ INSERT INTO system_settings (key, value, created_at) VALUES
   ('nfse_trigger_one', 'PAGAMENTO_CONFIRMADO', to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
   ON CONFLICT (key) DO NOTHING;
 ` },
+  { name: '039_voucher_academy', sql: `
+-- ONEMA Voucher também para a taxa da Jornada de Integração (ONEMA ONE): o uso pode ser de um pedido assistencial OU de um pedido da Academy.
+ALTER TABLE voucher_redemptions ALTER COLUMN order_id DROP NOT NULL;
+ALTER TABLE voucher_redemptions ADD COLUMN academy_order_id TEXT UNIQUE REFERENCES academy_payment_orders(id);
+ALTER TABLE voucher_redemptions ADD CONSTRAINT ck_voucher_redemptions_target CHECK ((order_id IS NULL) <> (academy_order_id IS NULL));
+-- Preço de tabela e desconto do pedido da Jornada (amount_cents continua sendo o valor efetivamente cobrado).
+ALTER TABLE academy_payment_orders ADD COLUMN list_price_cents INTEGER;
+ALTER TABLE academy_payment_orders ADD COLUMN discount_cents INTEGER NOT NULL DEFAULT 0;
+` },
 ];
