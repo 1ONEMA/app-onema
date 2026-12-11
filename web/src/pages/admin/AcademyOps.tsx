@@ -4,6 +4,7 @@ import { date, dateTime, label, money } from '../../lib/format';
 import { useApi, useSubmit } from '../../lib/hooks';
 import { Alert, Badge, Button, Dialog, Empty, ErrorState, Field, Loading, PageHeader } from '../../ui/ui';
 import { PartnerTermSection } from './PartnerTermSection';
+import { DocLink } from '../../ui/DocViewer';
 
 export function CredentialingPage() {
   const { has } = useAuth();
@@ -242,15 +243,15 @@ export function PartnerValidationPage() {
                 {a.categoryIncompatible && <div className="small danger">Categoria "{a.professionalCategory}" incompatível: a rede é somente de Enfermeiras(os). Revisão do RT.</div>}
                 <h3>Documentos (versões preservadas)</h3>
                 <div className="row small">{a.documents.map((d: any) => (
-                  <a key={d.id} href={`/api/admin/specialist-applications/${a.id}/documents/${d.id}`} target="_blank" rel="noopener noreferrer" className={`badge ${d.superseded_at || d.removed_at ? 'dark' : 'blue'}`}>
-                    {DOC_LABEL[d.kind]} · {dateTime(d.created_at)}{d.superseded_at ? ' (substituído)' : d.removed_at ? ' (removido)' : ''}</a>
+                  <DocLink key={d.id} url={`/api/admin/specialist-applications/${a.id}/documents/${d.id}`} className={`badge ${d.superseded_at || d.removed_at ? 'dark' : 'blue'}`}
+                    name={`${DOC_LABEL[d.kind]} · ${dateTime(d.created_at)}${d.superseded_at ? ' (substituído)' : d.removed_at ? ' (removido)' : ''}`} />
                 ))}</div>
                 <h3>Conferências</h3>
                 {!a.checks.length ? <p className="small muted">Nenhuma conferência registrada.</p> : (
                   <ul className="list small">{a.checks.map((c: any) => (
                     <li key={c.id}><strong>{CHECK_LABEL[c.kind]}</strong>: {RESULT_LABEL[c.result]} · {dateTime(c.consultedAt)} · {c.actor}{c.source ? ` · ${c.source}` : ''}{c.sourceUrl ? <> · <a href={c.sourceUrl} target="_blank" rel="noopener noreferrer">URL</a></> : ''}{c.corenNumber ? ` · COREN-${c.corenUf} ${c.corenNumber}` : ''}
                       {c.note && <div className="muted">{c.note}</div>}
-                      {c.evidence.map((e: any) => <div key={e.id}><a href={`/api/admin/specialist-applications/${a.id}/evidence/${e.id}`} target="_blank" rel="noopener noreferrer">Captura da consulta · {e.filename}</a> · {e.uploaded_by} · {dateTime(e.created_at)}</div>)}
+                      {c.evidence.map((e: any) => <div key={e.id}><DocLink url={`/api/admin/specialist-applications/${a.id}/evidence/${e.id}`} name={`Captura da consulta · ${e.filename}`} /> · {e.uploaded_by} · {dateTime(e.created_at)}</div>)}
                       {canAttach && c.kind === 'INSCRICAO' && (
                         <div className="row"><input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" aria-label="Captura da consulta oficial" onChange={(e) => setEvFile({ ...evFile, [c.id]: e.target.files?.[0] ?? null })} />
                           <Button className="sm secondary" busy={act.busy} disabled={!evFile[c.id]} onClick={() => attach(c.id)}>Anexar captura</Button></div>
