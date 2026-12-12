@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { Client, all, emailOf, loginAs, one, setup } from './helpers.ts';
+import { Client, all, emailOf, loginAs, one, run, setup } from './helpers.ts';
 import { config } from '../src/config.ts';
-import { dueDateFor, setAsaasTransport, todaySP } from '../src/lib/asaas.ts';
+import { dueDateFor, ensureCustomer, setAsaasTransport, todaySP } from '../src/lib/asaas.ts';
 import { PRICING_V1 } from '../src/db/content/pricing-v1.ts';
 
 /** Asaas simulado: mesmas rotas e formatos da API v3 usados pelo app. */
@@ -66,6 +66,14 @@ describe('Asaas — pedidos de cuidado', () => {
     // CPF não fica guardado na ONEMA; só o id do cliente no Asaas
     const u = await one<any>('SELECT * FROM users WHERE email = ?', emailOf('paciente'));
     expect(u.asaas_customer_id).toBe('cus_1');
+    expect(u.asaas_customer_env).toBe('sandbox');
+    // id de cliente de outro ambiente (ex.: sandbox × produção) não é reaproveitado: cria de novo no ambiente atual
+    await run(`UPDATE users SET asaas_customer_env = 'production' WHERE id = ?`, u.id);
+    const before = fake.calls.length;
+    await ensureCustomer(u.id, CPF);
+    expect(fake.calls.slice(before).some((x) => x.path.startsWith('/customers'))).toBe(true);
+    expect((await one<any>('SELECT asaas_customer_env FROM users WHERE id = ?', u.id)).asaas_customer_env).toBe('sandbox');
+    await run(`UPDATE users SET asaas_customer_id = 'cus_1', asaas_customer_env = 'sandbox' WHERE id = ?`, u.id);
     expect(JSON.stringify(u)).not.toContain('52998224725');
     // repetir o checkout devolve o mesmo link (sem segunda cobrança) e editar fica bloqueado
     const again = await c.post(`/api/care/requests/${req.id}/checkout`, body, true);
