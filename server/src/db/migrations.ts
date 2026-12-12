@@ -2223,4 +2223,9 @@ ALTER TABLE voucher_redemptions ADD CONSTRAINT ck_voucher_redemptions_target CHE
 ALTER TABLE academy_payment_orders ADD COLUMN list_price_cents INTEGER;
 ALTER TABLE academy_payment_orders ADD COLUMN discount_cents INTEGER NOT NULL DEFAULT 0;
 ` },
+  { name: '040_asaas_customer_env', sql: `
+-- Cliente Asaas guardado por ambiente: ids criados no sandbox não valem na produção (e vice-versa).
+ALTER TABLE users ADD COLUMN asaas_customer_env TEXT;
+UPDATE users SET asaas_customer_env = 'sandbox' WHERE asaas_customer_id IS NOT NULL;
+` },
 ];

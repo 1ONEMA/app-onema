@@ -10,6 +10,8 @@ import { one, run } from '../db/db.ts';
 export const asaasBaseUrl = () =>
   config.asaasApiKey.startsWith('$aact_hmlg_') ? 'https://api-sandbox.asaas.com/v3' : 'https://api.asaas.com/v3';
 
+export const asaasEnv = () => (config.asaasApiKey.startsWith('$aact_hmlg_') ? 'sandbox' : 'production');
+
 type Transport = (method: string, url: string, headers: Record<string, string>, body?: string) => Promise<{ status: number; json: any }>;
 const httpTransport: Transport = async (method, url, headers, body) => {
   const res = await fetch(url, { method, headers, body, signal: AbortSignal.timeout(8000) });
@@ -51,14 +53,15 @@ const reais = (cents: number) => Math.round(cents) / 100;
  */
 export async function ensureCustomer(userId: string, cpf?: string | null): Promise<string> {
   await assertRealChargeAllowed(userId);
-  const u = (await one<any>('SELECT id, name, email, asaas_customer_id FROM users WHERE id = ?', userId))!;
-  if (u.asaas_customer_id) return u.asaas_customer_id;
+  const u = (await one<any>('SELECT id, name, email, asaas_customer_id, asaas_customer_env FROM users WHERE id = ?', userId))!;
+  // O id do cliente só vale no ambiente em que foi criado (sandbox × produção).
+  if (u.asaas_customer_id && u.asaas_customer_env === asaasEnv()) return u.asaas_customer_id;
   if (!cpf) throw unprocessable('CPF_REQUIRED', 'Informe o CPF de quem vai pagar. Ele é exigido pelo serviço de pagamento para emitir a cobrança.');
   const found = await asaas<any>('GET', `/customers?cpfCnpj=${cpf}&externalReference=${encodeURIComponent(userId)}`);
   const c = found?.data?.[0] ?? await asaas<any>('POST', '/customers', {
     name: u.name, cpfCnpj: cpf, email: u.email, externalReference: userId, notificationDisabled: false,
   });
-  await run('UPDATE users SET asaas_customer_id = ? WHERE id = ?', c.id, userId);
+  await run('UPDATE users SET asaas_customer_id = ?, asaas_customer_env = ? WHERE id = ?', c.id, asaasEnv(), userId);
   return c.id;
 }
 
