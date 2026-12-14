@@ -20,11 +20,41 @@ import { config } from '../../config.ts';
 import { all, one, run, tx } from '../../db/db.ts';
 import { asaas, todaySP } from '../../lib/asaas.ts';
 import { audit } from '../../lib/audit.ts';
+import { openField } from '../../lib/security.ts';
 import { AppError, conflict, notFound, unprocessable } from '../../lib/errors.ts';
 import { brl, nowIso, uid } from '../../lib/util.ts';
 import { dateSP } from '../../lib/business-days.ts';
 import { notify } from '../prime/core.ts';
 import { notifyRole } from '../finance/payouts.ts';
+
+
+/** Endereço do tomador (quem pagou): cadastro da conta → candidatura da especialista → último pedido de atendimento. */
+async function takerAddress(userId: string): Promise<any | null> {
+  const open = (v?: string | null) => { if (!v) return null; try { return JSON.parse(openField(v)); } catch { return null; } };
+  const u = await one<any>('SELECT address_sealed FROM users WHERE id = ?', userId);
+  const sp = await one<any>('SELECT address_sealed FROM specialist_applications WHERE user_id = ?', userId);
+  const cr = await one<any>(`SELECT address_sealed FROM care_requests WHERE requester_id = ? AND address_sealed IS NOT NULL ORDER BY created_at DESC LIMIT 1`, userId);
+  for (const a of [open(u?.address_sealed), open(sp?.address_sealed), open(cr?.address_sealed)]) {
+    if (a && String(a.cep ?? '').replace(/\D/g, '').length === 8 && a.street) return a;
+  }
+  return null;
+}
+
+/**
+ * A prefeitura exige endereço e CEP do tomador na NFS-e. Antes de pedir a nota, completa o cliente da cobrança
+ * no Asaas com o endereço que a pessoa já informou na ONEMA (o CEP define a cidade).
+ */
+async function syncTakerAddress(subject: { payerId: string; paymentId: string }) {
+  const a = await takerAddress(subject.payerId);
+  if (!a) return;
+  const pay = await asaas<any>('GET', `/payments/${encodeURIComponent(subject.paymentId)}`);
+  if (!pay?.customer) return;
+  await asaas<any>('POST', `/customers/${encodeURIComponent(String(pay.customer))}`, {
+    postalCode: String(a.cep).replace(/\D/g, ''), address: String(a.street).slice(0, 200),
+    addressNumber: a.noNumber || !a.number ? 'S/N' : String(a.number).slice(0, 20),
+    complement: a.complement ? String(a.complement).slice(0, 100) : undefined, province: a.district ? String(a.district).slice(0, 100) : undefined,
+  });
+}
 
 export const NFSE_LABEL: Record<string, string> = {
   SOLICITADA: 'Em processamento', AGENDADA: 'Em processamento', SINCRONIZADA: 'Em processamento', ENVIO_INCERTO: 'Em processamento',
@@ -239,6 +269,7 @@ export async function requestSubjectInvoice(kind: SubjectKind, subjectId: string
       await applyInvoiceStatus(prev, correlationId);
       return { invoice: await one<any>('SELECT * FROM fiscal_invoices WHERE id = ?', inv.id), created: false };
     }
+    await syncTakerAddress(subject).catch((e: any) => console.warn('[nfse] endereço do tomador', inv.id.slice(0, 8), e?.code ?? e?.message));
     const created = await asaas<any>('POST', '/invoices', {
       payment: subject.paymentId,
       serviceDescription: inv.service_description,
