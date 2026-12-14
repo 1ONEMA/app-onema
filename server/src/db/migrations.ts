@@ -2228,4 +2228,29 @@ ALTER TABLE academy_payment_orders ADD COLUMN discount_cents INTEGER NOT NULL DE
 ALTER TABLE users ADD COLUMN asaas_customer_env TEXT;
 UPDATE users SET asaas_customer_env = 'sandbox' WHERE asaas_customer_id IS NOT NULL;
 ` },
+  { name: '041_payout_receipts', sql: `
+-- Comprovante de Recebimento de Repasse (ONEMA-FIN-REC-001): um documento por repasse pago, gerado após o aceite da especialista.
+ALTER TABLE payout_entries ADD COLUMN reference TEXT UNIQUE;
+CREATE TABLE payout_receipts (
+  id TEXT PRIMARY KEY,
+  payout_id TEXT NOT NULL UNIQUE REFERENCES payout_entries(id),
+  specialist_id TEXT NOT NULL REFERENCES users(id),
+  number TEXT NOT NULL UNIQUE,
+  reference TEXT NOT NULL,
+  amount_cents INTEGER NOT NULL,
+  received_date TEXT NOT NULL,
+  accepted_at TEXT NOT NULL,
+  accepted_by TEXT NOT NULL REFERENCES users(id),
+  data_json TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('PENDENTE','ENVIADO')),
+  storage_key TEXT,
+  content_hash TEXT,
+  sent_at TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE INDEX ix_payout_receipts_specialist ON payout_receipts(specialist_id);
+` },
 ];
