@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useApi, useSubmit } from '../../lib/hooks';
 import { dateTime, money } from '../../lib/format';
-import { Alert, Badge, Button, Empty, ErrorState, Field, Loading, fieldError } from '../../ui/ui';
+import { Alert, Badge, Button, Dialog, Empty, ErrorState, Field, Loading, fieldError } from '../../ui/ui';
+import { DocLink } from '../../ui/DocViewer';
 import { InvoiceItem } from '../carteira/CourtesyDocument';
 
 const TONE: Record<string, string> = { CONFIRMADO: '', CANCELADO: 'dark', RECUSADO: 'red', BLOQUEADO: 'red', FALHA: 'orange', SALDO_INSUFICIENTE: 'orange', ENVIO_INCERTO: 'orange' };
@@ -15,6 +16,45 @@ function dayLabel(d?: string | null, weekday = true) {
   const br = `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
   return weekday ? `${br} (${WEEK[new Date(`${d}T12:00:00Z`).getUTCDay()]})` : br;
 }
+const DECLARATION = 'Declaro, para fins de comprovação, que recebi da ONEMA SAÚDE o valor acima identificado, referente ao repasse pelos serviços profissionais prestados.';
+
+/** Comprovante de Recebimento de Repasse: só para repasse pago; aceite expresso gera o PDF e envia à Central. */
+function ReceiptDoc({ p, onDone }: { p: any; onDone: () => void }) {
+  const doc = p.receiptDoc;
+  const send = useSubmit<any>();
+  const [open, setOpen] = useState(false);
+  const [accept, setAccept] = useState(false);
+  if (!doc || doc.state === 'NAO_DISPONIVEL') return null;
+  async function confirm() {
+    const r = await send.run('POST', `/api/specialist/payouts/${p.id}/receipt`, { accept: true });
+    if (r) { setOpen(false); setAccept(false); }
+    onDone();
+  }
+  return (
+    <div className="payout-receipt small mt">
+      <div className="row between"><strong>Comprovante de Recebimento de Repasse</strong><Badge tone={doc.state === 'ENVIADO' ? '' : 'orange'}>{doc.label}</Badge></div>
+      {doc.state === 'ENVIADO' ? (
+        <div>{doc.number} · enviado {dateTime(doc.sentAt)} · <DocLink url={doc.pdfUrl} name="Ver comprovante" /></div>
+      ) : (<>
+        {doc.error && <p className="caution mb0">{doc.error}</p>}
+        <p className="mb0 mt"><button type="button" className="btn sm deep" onClick={() => setOpen(true)}>{doc.error ? 'Tentar enviar novamente' : 'Confirmar recebimento e enviar'}</button></p>
+      </>)}
+      <Dialog open={open} title="Comprovante de Recebimento de Repasse" onClose={() => setOpen(false)}>
+        <p className="mb0">Valor recebido</p>
+        <p className="display-light mb0"><strong>{money(p.netCents)}</strong></p>
+        <p className="small muted">{p.label}{p.confirmedAt ? ` · Pix pago em ${dateTime(p.confirmedAt)}` : ''}</p>
+        <p>{DECLARATION}</p>
+        <label className="choice"><input type="checkbox" checked={accept} onChange={(e) => setAccept(e.target.checked)} /><span>Li e confirmo o recebimento do valor acima.</span></label>
+        <Alert error={send.error} />
+        <div className="row mt">
+          <Button type="button" className="deep" busy={send.busy} disabled={!accept} onClick={confirm}>Confirmar recebimento e enviar</Button>
+          <button type="button" className="btn secondary" onClick={() => setOpen(false)}>Cancelar</button>
+        </div>
+      </Dialog>
+    </div>
+  );
+}
+
 const KEY_TYPES = [['CPF', 'CPF (recomendado)'], ['EMAIL', 'E-mail'], ['PHONE', 'Celular'], ['EVP', 'Chave aleatória']] as const;
 
 /** NFS-e da especialista (taxa de integração ONEMA ONE): somente as notas da própria conta. */
@@ -100,6 +140,7 @@ export function MyPayoutsPage() {
                 {p.receiptUrl && <> · <a href={p.receiptUrl} target="_blank" rel="noopener noreferrer">comprovante</a></>}{p.transferRef && ` · Pix …${p.transferRef}`}
               </div>
               {p.note && <div className="small">{p.note}</div>}
+              <ReceiptDoc p={p} onDone={reload} />
             </li>
           ))}</ul>
         )}

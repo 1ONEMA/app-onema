@@ -25,6 +25,15 @@ import {
 } from './payouts.ts';
 import { REFUND_LABEL, decideRefund, refundView, requestRefund } from './refunds.ts';
 import { runFinanceJobs } from './jobs.ts';
+import { RECEIPT_STATUS_LABEL, confirmPayoutReceipt, pendingError, receiptFile, receiptState, receiptView } from './receipts.ts';
+import { formatOnemaId } from '../specialist/onema-id.ts';
+import type { FastifyReply } from 'fastify';
+
+function sendPdf(reply: FastifyReply, buf: Buffer, number: string) {
+  reply.header('Content-Type', 'application/pdf').header('Content-Disposition', `inline; filename="${number}.pdf"`)
+    .header('Cache-Control', 'private, no-store').header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'");
+  return reply.send(buf);
+}
 
 const VIEW = ['FINANCEIRO', 'OPERADOR_CENTRAL', 'ADMIN_PRIME', 'AUDITOR', 'AVALIADOR_RT'] as const;
 const idParam = z.object({ id: z.string().uuid() });
@@ -49,6 +58,13 @@ export async function financeRoutes(app: FastifyInstance) {
     const a = requireRoles(req, ['ESPECIALISTA']);
     const rows = await all<any>(`SELECT p.id, p.status, p.amount_cents, p.withholding_cents, p.due_at, p.validated_at, p.sent_at, p.confirmed_at, p.transfer_receipt_url, p.failure_reason,
         p.d0_date, p.forecast_date, p.limit_date, p.revised_forecast_date, p.transfer_id, e.label, e.completed_at FROM payout_entries p JOIN care_events e ON e.id = p.event_id WHERE p.specialist_id = ? ORDER BY e.completed_at DESC NULLS LAST, p.created_at DESC LIMIT 200`, a.userId);
+    const receipts = new Map((await all<any>('SELECT * FROM payout_receipts WHERE specialist_id = ?', a.userId)).map((r) => [r.payout_id, r]));
+    const receiptDoc = (p: any) => {
+      const r = receipts.get(p.id);
+      const state = receiptState(p.status, r);
+      return { state, label: RECEIPT_STATUS_LABEL[state], number: r?.number ?? null, sentAt: r?.sent_at ?? null, error: pendingError(r),
+        pdfUrl: state === 'ENVIADO' ? `/api/specialist/payouts/${p.id}/receipt.pdf` : null };
+    };
     return {
       destination: destinationView(await currentDestination(a.userId)),
       payouts: rows.map((p) => ({ id: p.id, label: p.label, completedAt: p.completed_at, status: p.status, statusLabel: PAYOUT_LABEL[p.status],
@@ -56,9 +72,27 @@ export async function financeRoutes(app: FastifyInstance) {
         dueAt: p.due_at, sentAt: p.sent_at, confirmedAt: p.confirmed_at, receiptUrl: p.status === 'CONFIRMADO' ? p.transfer_receipt_url : null,
         stage: payoutStage(p.status), validatedDate: p.d0_date, forecastDate: p.forecast_date, limitDate: p.limit_date, revisedForecastDate: p.revised_forecast_date,
         transferRef: p.status === 'CONFIRMADO' && p.transfer_id ? String(p.transfer_id).slice(-8) : null,
-        note: ['FALHA', 'SALDO_INSUFICIENTE', 'ENVIO_INCERTO', 'BLOQUEADO'].includes(p.status) ? 'A Central ONEMA está tratando este repasse.' : null })),
+        note: ['FALHA', 'SALDO_INSUFICIENTE', 'ENVIO_INCERTO', 'BLOQUEADO'].includes(p.status) ? 'A Central ONEMA está tratando este repasse.' : null,
+        receiptDoc: receiptDoc(p) })),
       rule: 'Repasse integral do valor contratado, por Pix, após o atendimento concluído, assinado pelo paciente e validado pela Central. Previsão: 2 dias úteis após a validação; limite: 2 dias úteis (validação de segunda a quarta) ou 4 dias úteis (quinta a domingo). Feriados bancários não contam; pode ser antecipado.',
     };
+  });
+
+  // Comprovante de Recebimento de Repasse (ONEMA-FIN-REC-001): aceite expresso → PDF → Central Operacional.
+  app.post('/api/specialist/payouts/:id/receipt', async (req) => {
+    const a = requireRoles(req, ['ESPECIALISTA']);
+    const { id } = parse(idParam, req.params);
+    parse(z.object({ accept: z.literal(true, 'Confirme o recebimento para enviar o comprovante.') }), req.body ?? {});
+    const r = await confirmPayoutReceipt(id, a.userId, req.correlationId);
+    return { receipt: receiptView(r, `/api/specialist/payouts/${id}/receipt.pdf`) };
+  });
+
+  app.get('/api/specialist/payouts/:id/receipt.pdf', async (req, reply) => {
+    const a = requireRoles(req, ['ESPECIALISTA']);
+    const { id } = parse(idParam, req.params);
+    const r = await one<any>(`SELECT * FROM payout_receipts WHERE payout_id = ? AND specialist_id = ? AND status = 'ENVIADO'`, id, a.userId);
+    if (!r) throw notFound('Comprovante não encontrado.');
+    return sendPdf(reply, await receiptFile(r), r.number);
   });
 
   /** Cadastro/troca da chave Pix: exige a senha atual; troca bloqueia repasses por 24 h e precisa de dupla aprovação. */
@@ -151,6 +185,39 @@ export async function financeRoutes(app: FastifyInstance) {
       refunds: refunds.map((r) => ({ ...r, status_label: REFUND_LABEL[r.status], calc_memo: r.calc_memo.split('\n') })),
       occurrences,
     };
+  });
+
+  // Central Operacional › Repasses: situação documental dos repasses pagos (comprovante de recebimento).
+  app.get('/api/admin/finance/payout-receipts', async (req) => {
+    requireRoles(req, [...VIEW]);
+    const { situacao } = parse(z.object({ situacao: z.enum(['PENDENTE', 'ENVIADO']).optional() }), req.query ?? {});
+    const rows = await all<any>(`SELECT p.id AS payout_id, p.amount_cents AS p_amount, p.withholding_cents AS p_withholding, p.confirmed_at, p.reference AS payout_reference, u.name AS user_name,
+        s.full_name, s.coren_number, s.coren_uf, s.onema_id, r.*
+      FROM payout_entries p LEFT JOIN payout_receipts r ON r.payout_id = p.id LEFT JOIN users u ON u.id = p.specialist_id
+      LEFT JOIN specialist_applications s ON s.user_id = p.specialist_id
+      WHERE p.status = 'CONFIRMADO' ${situacao === 'ENVIADO' ? "AND r.status = 'ENVIADO'" : situacao === 'PENDENTE' ? "AND (r.id IS NULL OR r.status <> 'ENVIADO')" : ''}
+      ORDER BY COALESCE(r.accepted_at, p.confirmed_at) DESC LIMIT 300`);
+    return {
+      receipts: rows.map((x) => {
+        const state = receiptState('CONFIRMADO', x.id ? x : null);
+        return {
+          payoutId: x.payout_id, state, label: RECEIPT_STATUS_LABEL[state], onemaId: formatOnemaId(x.onema_id), name: x.full_name || x.user_name,
+          coren: x.coren_number ? `COREN-${x.coren_uf} ${x.coren_number}` : null, reference: x.reference ?? x.payout_reference,
+          amountCents: x.amount_cents ?? Number(x.p_amount) - Number(x.p_withholding ?? 0), paidAt: x.confirmed_at,
+          number: x.number ?? null, acceptedAt: x.accepted_at ?? null, sentAt: x.sent_at ?? null,
+          pdfUrl: state === 'ENVIADO' ? `/api/admin/finance/payout-receipts/${x.id}/pdf` : null,
+        };
+      }),
+    };
+  });
+
+  app.get('/api/admin/finance/payout-receipts/:id/pdf', async (req, reply) => {
+    const a = requireRoles(req, [...VIEW]);
+    const { id } = parse(idParam, req.params);
+    const r = await one<any>(`SELECT * FROM payout_receipts WHERE id = ? AND status = 'ENVIADO'`, id);
+    if (!r) throw notFound('Comprovante não encontrado.');
+    await audit({ actorId: a.userId, action: 'COMPROVANTE_REPASSE_CONSULTADO', subjectType: 'payout', subjectId: r.payout_id, correlationId: req.correlationId, meta: { number: r.number } });
+    return sendPdf(reply, await receiptFile(r), r.number);
   });
 
   app.post('/api/admin/finance/payouts/:id/validate', async (req) => {

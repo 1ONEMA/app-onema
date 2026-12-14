@@ -4,6 +4,7 @@ import { useApi, useSubmit } from '../../lib/hooks';
 import { dateTime, money } from '../../lib/format';
 import { Alert, Badge, Button, Empty, ErrorState, Loading, PageHeader } from '../../ui/ui';
 import { ReconciliationPanel } from './Reconciliation';
+import { DocLink } from '../../ui/DocViewer';
 
 const br = (d?: string | null) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : '—');
 const TONE: Record<string, string> = {
@@ -86,6 +87,7 @@ export function PayoutsPage() {
             ))}</ul></details>}
         </section>
       )}
+      {tab === 'repasses' && <PayoutReceipts />}
 
       {tab === 'conciliacao' && <ReconciliationPanel canAct={isFin || isAdm} canTrigger={isAdm || has('AVALIADOR_RT')} />}
 
@@ -168,5 +170,29 @@ function SingleOperator({ isAdm }: { isAdm: boolean }) {
         : !data.singleOperator && <> Se só há uma pessoa operando, o Administrador PRIME pode ativar a "operação com uma pessoa".</>}
       <Alert error={act.error} />
     </div>
+  );
+}
+
+/** Comprovantes de Recebimento de Repasse (repasses pagos): situação documental e PDF. ID ONEMA só aqui. */
+function PayoutReceipts() {
+  const [situacao, setSituacao] = useState<'' | 'PENDENTE' | 'ENVIADO'>('');
+  const { data, error, reload } = useApi<{ receipts: any[] }>(`/api/admin/finance/payout-receipts${situacao ? `?situacao=${situacao}` : ''}`);
+  return (
+    <section className="surface mt">
+      <div className="row between"><h2 className="mb0">Comprovantes de recebimento</h2>
+        <label className="small">Situação documental{' '}
+          <select value={situacao} onChange={(e) => setSituacao(e.target.value as any)}>
+            <option value="">Todas</option><option value="PENDENTE">Envio pendente</option><option value="ENVIADO">Comprovante enviado</option>
+          </select></label></div>
+      {error ? <ErrorState error={error} onRetry={reload} /> : !data ? <Loading /> : !data.receipts.length ? <Empty title="Nenhum repasse pago nesta situação." /> : (
+        <ul className="list">{data.receipts.map((r: any) => (
+          <li key={r.payoutId} className="small">
+            <div className="row between"><strong>{r.name ?? '—'}</strong><Badge tone={r.state === 'ENVIADO' ? '' : 'orange'}>{r.label}</Badge></div>
+            <div className="muted">ID ONEMA {r.onemaId ?? '—'} · {r.coren ?? '—'} · {r.reference ?? 'referência gerada no aceite'} · {money(r.amountCents)} · pago {dateTime(r.paidAt)}</div>
+            {r.state === 'ENVIADO' && <div>{r.number} · aceite {dateTime(r.acceptedAt)} · <DocLink url={r.pdfUrl} name="Ver comprovante" /></div>}
+          </li>
+        ))}</ul>
+      )}
+    </section>
   );
 }
