@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FastifyInstance } from 'fastify';
-import { Client, emailOf, idOf, loginAs, one, all, setup } from './helpers.ts';
+import { Client, emailOf, idOf, loginAs, one, all, run, setup } from './helpers.ts';
+import { sealField } from '../src/lib/security.ts';
 import { config } from '../src/config.ts';
 import { setAsaasTransport } from '../src/lib/asaas.ts';
 import { PRICING_V1 } from '../src/db/content/pricing-v1.ts';
@@ -26,7 +27,7 @@ const ev = (id: string, event: string, payment: Record<string, unknown>) => ({ i
 /** Asaas simulado: clientes, cobranças, assinaturas e notas fiscais (mesmas rotas da API v3 usadas pelo app). */
 function fakeAsaas() {
   const calls: string[] = [];
-  const payments: any[] = [], invoices: any[] = [];
+  const payments: any[] = [], invoices: any[] = [], customerUpdates: any[] = [];
   let n = 0;
   setAsaasTransport(async (method, url, _h, raw) => {
     const path = url.replace(/^https:\/\/api(-sandbox)?\.asaas\.com\/v3/, '');
@@ -41,6 +42,8 @@ function fakeAsaas() {
       return { status: 200, json: s };
     }
     if (method === 'GET' && /\/subscriptions\/.+\/payments/.test(path)) { const id = path.split('/')[2]; return { status: 200, json: { data: payments.filter((p) => p.subscription === id) } }; }
+    if (method === 'GET' && /^\/payments\/[^/]+$/.test(path)) { const p = payments.find((x) => x.id === path.split('/')[2]); return p ? { status: 200, json: { customer: 'cus_1', ...p } } : { status: 404, json: {} }; }
+    if (method === 'POST' && /^\/customers\/[^/]+$/.test(path)) { customerUpdates.push(body); return { status: 200, json: { id: path.split('/')[2], ...body } }; }
     if (method === 'POST' && path === '/invoices') { const i = { id: `inv_${invoices.length + 1}`, status: 'SCHEDULED', ...body }; invoices.push(i); return { status: 200, json: i }; }
     if (method === 'POST' && /^\/invoices\/[^/]+\/authorize$/.test(path)) {
       const i = invoices.find((x) => x.id === path.split('/')[2]); i.status = 'SYNCHRONIZED';
@@ -48,7 +51,7 @@ function fakeAsaas() {
     }
     return { status: 404, json: { errors: [{ description: `rota simulada ausente ${method} ${path}` }] } };
   });
-  return { calls, payments, invoices };
+  return { calls, payments, invoices, customerUpdates };
 }
 
 async function subscribePrime() {
@@ -134,8 +137,12 @@ describe('NFS-e ONEMA ONE', () => {
   it('emite após o pagamento confirmado; a especialista vê a própria nota e não a de outra pessoa', async () => {
     const fake = fakeAsaas();
     const { c, orderId } = await oneOrder();
+    // Endereço do tomador (exigido pela prefeitura) vai para o cliente do Asaas antes da nota.
+    await run('UPDATE users SET address_sealed = ? WHERE id = ?', sealField(JSON.stringify({ street: 'Rua Fictícia', number: '10', district: 'Centro', city: 'São Paulo', uf: 'SP', cep: '01001-000' })), await idOf('especialista'));
     expect((await hook(ev('evt_a1', 'PAYMENT_RECEIVED', fake.payments[0]))).json().outcome).toBe('ACADEMY_CONFIRMED');
     expect(fake.invoices).toHaveLength(1);
+    expect(fake.customerUpdates[0]).toMatchObject({ postalCode: '01001000', address: 'Rua Fictícia', addressNumber: '10', province: 'Centro' });
+    expect(fake.calls.indexOf('POST /customers/cus_1')).toBeLessThan(fake.calls.indexOf('POST /invoices'));
     expect(fake.invoices[0]).toMatchObject({ payment: fake.payments[0].id, value: 29.9, municipalServiceCode: '01.03.01', taxes: { iss: 2.9 } });
     expect((await hook(ev('evt_a1', 'PAYMENT_RECEIVED', fake.payments[0]))).json().outcome).toBe('DUPLICADO');
     expect((await hook(ev('evt_a2', 'PAYMENT_CONFIRMED', fake.payments[0]))).json().outcome).toBe('ACADEMY_SEM_MUDANCA');
