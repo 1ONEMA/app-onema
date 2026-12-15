@@ -10,7 +10,7 @@ import { audit } from '../../lib/audit.ts';
 import { idempotent, parse, requireRoles } from '../../lib/context.ts';
 import { AppError, badRequest, conflict, forbidden, notFound, unprocessable } from '../../lib/errors.ts';
 import { hmac, rateLimit, safeEqual } from '../../lib/security.ts';
-import { chunkKey, getMediaObject, getObject } from '../../lib/storage.ts';
+import { chunkKey, getMediaObject, getObject, onNetlify } from '../../lib/storage.ts';
 import { hashObj, nowIso, randomToken, sha256, shuffle, uid } from '../../lib/util.ts';
 import {
   activeEnrollment, assertPartner, assessmentReadiness, attemptsOf, certificateState, computeJourney,
@@ -31,6 +31,18 @@ export function signedMediaUrl(assetId: string, ttlSec = 600, preview = false) {
   const p = preview ? '1' : '0';
   const sig = hmac(`${assetId}.${exp}.${p}`);
   return `/api/academy/media/${assetId}?exp=${exp}&p=${p}&sig=${sig}`;
+}
+
+/**
+ * Na Netlify, vídeo em partes é servido pela borda (netlify/edge-functions/academy-media.ts), sem a Function da API.
+ * A URL assinada leva os dados do arquivo, pois a borda não consulta o banco. Fora da Netlify, usa a rota da API.
+ */
+export function playbackUrl(m: any, ttlSec: number) {
+  if (!onNetlify() || !m.chunk_count) return null;
+  const exp = Math.floor(Date.now() / 1000) + ttlSec;
+  const f = { k: m.storage_key, s: String(m.size_bytes), cs: String(m.chunk_size), cc: String(m.chunk_count), t: m.mime };
+  const sig = hmac(`edge.${m.id}.${exp}.${f.k}.${f.s}.${f.cs}.${f.cc}.${f.t}`);
+  return `/media/academy/${m.id}?${new URLSearchParams({ exp: String(exp), ...f, sig })}`;
 }
 
 /** Carga horária oficial (certificado assinado pelo RT, 01/11/2026). */
@@ -230,9 +242,10 @@ export async function academyRoutes(app: FastifyInstance) {
       const prog = await one<any>('SELECT * FROM academy_lesson_progress WHERE enrollment_id = ? AND lesson_id = ?', enrollment.id, lesson.id);
       const media = async (id: string | null) => {
         if (!id) return null;
-        const m = await one<any>('SELECT id, kind, title, mime, state FROM academy_media_assets WHERE id = ?', id);
+        const m = await one<any>('SELECT id, kind, title, mime, state, storage_key, size_bytes, chunk_size, chunk_count FROM academy_media_assets WHERE id = ?', id);
         if (!m || m.state !== 'APPROVED') return null;
-        return { id: m.id, kind: m.kind, title: m.title, mime: m.mime, url: signedMediaUrl(m.id, 4 * 3600) };
+        const fallbackUrl = signedMediaUrl(m.id, 4 * 3600);
+        return { id: m.id, kind: m.kind, title: m.title, mime: m.mime, url: playbackUrl(m, 4 * 3600) ?? fallbackUrl, fallbackUrl };
       };
       const all_ = await lessonsOf(bound.course_version_id);
       const idx = all_.findIndex((l) => l.id === lesson.id);

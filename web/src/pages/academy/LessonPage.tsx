@@ -22,12 +22,15 @@ export function LessonPage() {
   const recovering = useRef(false);
   const resumeAt = useRef<number | null>(null);
   const retries = useRef(0);
-  useEffect(() => { retries.current = 0; resumeAt.current = null; recovering.current = false; playing.current = false; }, [code]);
-  const recover = useCallback((v: HTMLVideoElement) => {
+  // Se a entrega pela borda falhar, a aula passa a usar a rota da API (caminho anterior).
+  const [useFallback, setUseFallback] = useState(false);
+  useEffect(() => { retries.current = 0; resumeAt.current = null; recovering.current = false; playing.current = false; setUseFallback(false); }, [code]);
+  const recover = useCallback((v: HTMLVideoElement, fallbackUrl?: string) => {
     if (retries.current >= 3) return;
     retries.current += 1;
     recovering.current = true;
     resumeAt.current = v.currentTime || local.current.position || null;
+    if (fallbackUrl && v.getAttribute('src') !== fallbackUrl) { setUseFallback(true); return; }
     v.load();
   }, []);
 
@@ -84,11 +87,11 @@ export function LessonPage() {
           {!l.body && !l.video && <Pending>O conteúdo desta aula ainda não foi disponibilizado (P-006).</Pending>}
           {l.video && (
             <div className="stack">
-              <video key={l.code} ref={videoRef} src={l.video.url} controls controlsList="nodownload" onContextMenu={(e) => e.preventDefault()} preload="auto" playsInline style={{ width: '100%', borderRadius: 12, background: '#000' }}
+              <video key={l.code} ref={videoRef} src={useFallback && l.video.fallbackUrl ? l.video.fallbackUrl : l.video.url} controls controlsList="nodownload" onContextMenu={(e) => e.preventDefault()} preload="auto" playsInline style={{ width: '100%', borderRadius: 12, background: '#000' }}
                 onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) { local.current = { percent: Math.max(local.current.percent, (v.currentTime / v.duration) * 100), position: v.currentTime }; } }}
                 onPlay={() => { playing.current = true; }}
                 onPause={() => { if (!recovering.current) { playing.current = false; save(false); } }} onEnded={() => { playing.current = false; save(false); }}
-                onError={(e) => recover(e.currentTarget)}
+                onError={(e) => recover(e.currentTarget, l.video.fallbackUrl)}
                 onLoadedMetadata={(e) => { const v = e.currentTarget; const at = resumeAt.current ?? p.lastPosition; if (at) v.currentTime = at;
                   if (recovering.current) { recovering.current = false; resumeAt.current = null; if (playing.current) v.play().catch(() => undefined); } }}>
                 {l.caption && <track kind="captions" src={l.caption.url} srcLang="pt-BR" label="Português" default />}
