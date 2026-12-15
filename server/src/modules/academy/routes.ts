@@ -35,13 +35,15 @@ export function signedMediaUrl(assetId: string, ttlSec = 600, preview = false) {
 
 /**
  * Na Netlify, vídeo em partes é servido pela borda (netlify/edge-functions/academy-media.ts), sem a Function da API.
- * A URL assinada leva os dados do arquivo, pois a borda não consulta o banco. Fora da Netlify, usa a rota da API.
+ * A URL assinada (chave própria MEDIA_EDGE_SECRET, legível pela borda) leva os dados do arquivo, pois a borda não consulta o banco.
+ * Sem essa variável, ou fora da Netlify, usa a rota da API.
  */
 export function playbackUrl(m: any, ttlSec: number) {
-  if (!onNetlify() || !m.chunk_count) return null;
+  const secret = process.env.MEDIA_EDGE_SECRET ?? '';
+  if (!onNetlify() || !m.chunk_count || secret.length < 32) return null;
   const exp = Math.floor(Date.now() / 1000) + ttlSec;
   const f = { k: m.storage_key, s: String(m.size_bytes), cs: String(m.chunk_size), cc: String(m.chunk_count), t: m.mime };
-  const sig = hmac(`edge.${m.id}.${exp}.${f.k}.${f.s}.${f.cs}.${f.cc}.${f.t}`);
+  const sig = hmac(`edge.${m.id}.${exp}.${f.k}.${f.s}.${f.cs}.${f.cc}.${f.t}`, secret);
   return `/media/academy/${m.id}?${new URLSearchParams({ exp: String(exp), ...f, sig })}`;
 }
 
