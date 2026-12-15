@@ -16,7 +16,7 @@ export function LessonPage() {
   const local = useRef({ percent: 0, position: 0 });
   const endRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
-  const saveKey = useRef<string | null>(null);
+  const saveKey = useRef<{ key: string; sig: string } | null>(null);
   // Falha de rede numa parte do vídeo: retoma do mesmo ponto (até 3 vezes por aula), sem a pessoa recarregar a tela.
   const playing = useRef(false);
   const recovering = useRef(false);
@@ -33,22 +33,28 @@ export function LessonPage() {
 
   useEffect(() => { if (data) { setProgress(data.progress); local.current = { percent: data.progress.percent, position: data.progress.lastPosition }; } }, [data]);
 
+  const inFlight = useRef(false);
   const save = useCallback(async (complete: boolean) => {
     if (!progress) return;
+    // Pausas seguidas (rede lenta) não disparam gravações sobrepostas; a próxima pausa grava a posição atual.
+    if (inFlight.current && !complete) return;
+    const body = { percent: Math.round(local.current.percent), position: Math.round(local.current.position), complete, rowVersion: progress.rowVersion };
+    // A chave de idempotência vale só para o mesmo conteúdo (reenvio após falha de rede); conteúdo novo, chave nova.
+    const sig = `${code}|${JSON.stringify(body)}`;
+    if (!saveKey.current || saveKey.current.sig !== sig) saveKey.current = { key: newKey(), sig };
+    inFlight.current = true;
     setSaving(true); setSaveError(null);
-    if (!saveKey.current) saveKey.current = newKey();
     try {
-      const r = await api('PUT', `/api/academy/progress/${code}`, {
-        percent: Math.round(local.current.percent), position: Math.round(local.current.position), complete, rowVersion: progress.rowVersion,
-      }, { idempotencyKey: saveKey.current });
+      const r = await api('PUT', `/api/academy/progress/${code}`, body, { idempotencyKey: saveKey.current.key });
       saveKey.current = null;
       setProgress(r);
       if (complete) setNotice('Aula concluída e registrada.');
     } catch (e: any) {
       if (!(e instanceof ApiError) || !e.isNetwork) saveKey.current = null;
       if (e.code === 'PROGRESS_CONFLICT') { setProgress(e.details); local.current.percent = Math.max(local.current.percent, e.details.percent); setNotice(e.message); }
-      else setSaveError(e);
-    } finally { setSaving(false); }
+      else if (complete) setSaveError(e);
+      else console.warn('[academy] progresso não gravado agora; nova tentativa na próxima pausa', e?.code);
+    } finally { inFlight.current = false; setSaving(false); }
   }, [code, progress]);
 
   // Texto: marca 100% quando o final do conteúdo é exibido
