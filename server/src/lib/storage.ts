@@ -10,9 +10,20 @@ import { config } from '../config.ts';
 
 const onNetlify = () => !!(process.env.NETLIFY_BLOBS_CONTEXT || process.env.NETLIFY || process.env.SITE_ID);
 
-async function blobStore() {
+async function blobStore(consistency: 'strong' | 'eventual' = 'strong') {
   const { getStore } = await import('@netlify/blobs');
-  return getStore({ name: 'academy-media', consistency: 'strong' });
+  return getStore({ name: 'academy-media', consistency });
+}
+
+/**
+ * Leitura de vídeo/legenda das aulas pela borda (mais rápida que a leitura forte na origem). Cada parte é gravada
+ * uma vez e nunca muda; se uma parte recém-enviada ainda não chegou à borda, busca na origem.
+ */
+export async function getMediaObject(key: string): Promise<Buffer | null> {
+  if (!onNetlify()) return getObject(key);
+  const v = (await (await blobStore('eventual')).get(key, { type: 'arrayBuffer' }))
+    ?? (await (await blobStore('strong')).get(key, { type: 'arrayBuffer' }));
+  return v ? Buffer.from(v) : null;
 }
 
 export async function putObject(key: string, data: Buffer) {

@@ -10,7 +10,7 @@ import { audit } from '../../lib/audit.ts';
 import { idempotent, parse, requireRoles } from '../../lib/context.ts';
 import { AppError, badRequest, conflict, forbidden, notFound, unprocessable } from '../../lib/errors.ts';
 import { hmac, rateLimit, safeEqual } from '../../lib/security.ts';
-import { chunkKey, getObject } from '../../lib/storage.ts';
+import { chunkKey, getMediaObject, getObject } from '../../lib/storage.ts';
 import { hashObj, nowIso, randomToken, sha256, shuffle, uid } from '../../lib/util.ts';
 import {
   activeEnrollment, assertPartner, assessmentReadiness, attemptsOf, certificateState, computeJourney,
@@ -318,7 +318,7 @@ export async function academyRoutes(app: FastifyInstance) {
     const total = Number(m.size_bytes);
     const range = /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ''));
     if (!m.chunk_count) {
-      const buf = await getObject(m.storage_key);
+      const buf = await getMediaObject(m.storage_key);
       if (!buf || sha256(buf) !== m.checksum_sha256) throw await block();
       if (!range) return reply.send(buf);
       const start = range[1] ? Number(range[1]) : Math.max(0, total - Number(range[2]));
@@ -332,7 +332,7 @@ export async function academyRoutes(app: FastifyInstance) {
     if (start >= total) return reply.code(416).header('Content-Range', `bytes */${total}`).send();
     const n = Math.floor(start / m.chunk_size);
     const c = await one<any>('SELECT sha256 FROM academy_media_chunks WHERE asset_id = ? AND n = ?', id, n);
-    const buf = c ? await getObject(chunkKey(m.storage_key, n)) : null;
+    const buf = c ? await getMediaObject(chunkKey(m.storage_key, n)) : null;
     if (!buf || sha256(buf) !== c.sha256) throw await block();
     const chunkStart = n * m.chunk_size;
     const reqEnd = range?.[1] && range?.[2] ? Math.min(Number(range[2]), total - 1) : total - 1;
