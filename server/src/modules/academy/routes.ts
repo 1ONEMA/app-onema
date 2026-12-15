@@ -311,7 +311,8 @@ export async function academyRoutes(app: FastifyInstance) {
       await audit({ actorId: null, action: 'MEDIA_CHECKSUM_MISMATCH', subjectType: 'media', subjectId: id, correlationId: req.correlationId });
       return new AppError(409, 'MEDIA_INTEGRITY', 'A mídia falhou na verificação de integridade e foi bloqueada.');
     };
-    reply.header('Cache-Control', 'private, no-store');
+    // Link assinado e temporário; o conteúdo do arquivo não muda. Cache só no aparelho evita baixar de novo as partes já vistas.
+    reply.header('Cache-Control', 'private, max-age=3600');
     reply.header('Content-Type', m.mime);
     reply.header('Accept-Ranges', 'bytes');
     const total = Number(m.size_bytes);

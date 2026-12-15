@@ -17,6 +17,19 @@ export function LessonPage() {
   const endRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const saveKey = useRef<string | null>(null);
+  // Falha de rede numa parte do vídeo: retoma do mesmo ponto (até 3 vezes por aula), sem a pessoa recarregar a tela.
+  const playing = useRef(false);
+  const recovering = useRef(false);
+  const resumeAt = useRef<number | null>(null);
+  const retries = useRef(0);
+  useEffect(() => { retries.current = 0; resumeAt.current = null; recovering.current = false; playing.current = false; }, [code]);
+  const recover = useCallback((v: HTMLVideoElement) => {
+    if (retries.current >= 3) return;
+    retries.current += 1;
+    recovering.current = true;
+    resumeAt.current = v.currentTime || local.current.position || null;
+    v.load();
+  }, []);
 
   useEffect(() => { if (data) { setProgress(data.progress); local.current = { percent: data.progress.percent, position: data.progress.lastPosition }; } }, [data]);
 
@@ -48,7 +61,8 @@ export function LessonPage() {
     return () => io.disconnect();
   }, [data]);
 
-  if (loading && !data) return <Loading />;
+  // Ao trocar de aula, não mostra (nem salva progresso sobre) o conteúdo da aula anterior enquanto a nova carrega.
+  if ((loading && !data) || (data && data.lesson.code !== code && !error)) return <Loading />;
   if (error) return <><PageHeader title={`Aula ${code}`} back={{ to: `/academy/cursos/${code?.slice(0, 3)}`, label: 'Voltar ao curso' }} /><ErrorState error={error} onRetry={reload} /></>;
   const l = data.lesson;
   const p = progress ?? data.progress;
@@ -64,11 +78,13 @@ export function LessonPage() {
           {!l.body && !l.video && <Pending>O conteúdo desta aula ainda não foi disponibilizado (P-006).</Pending>}
           {l.video && (
             <div className="stack">
-              <video ref={videoRef} controls controlsList="nodownload" onContextMenu={(e) => e.preventDefault()} preload="metadata" style={{ width: '100%', borderRadius: 12, background: '#000' }}
+              <video key={l.code} ref={videoRef} src={l.video.url} controls controlsList="nodownload" onContextMenu={(e) => e.preventDefault()} preload="auto" playsInline style={{ width: '100%', borderRadius: 12, background: '#000' }}
                 onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) { local.current = { percent: Math.max(local.current.percent, (v.currentTime / v.duration) * 100), position: v.currentTime }; } }}
-                onPause={() => save(false)} onEnded={() => save(false)}
-                onLoadedMetadata={(e) => { if (p.lastPosition) e.currentTarget.currentTime = p.lastPosition; }}>
-                <source src={l.video.url} type={l.video.mime} />
+                onPlay={() => { playing.current = true; }}
+                onPause={() => { if (!recovering.current) { playing.current = false; save(false); } }} onEnded={() => { playing.current = false; save(false); }}
+                onError={(e) => recover(e.currentTarget)}
+                onLoadedMetadata={(e) => { const v = e.currentTarget; const at = resumeAt.current ?? p.lastPosition; if (at) v.currentTime = at;
+                  if (recovering.current) { recovering.current = false; resumeAt.current = null; if (playing.current) v.play().catch(() => undefined); } }}>
                 {l.caption && <track kind="captions" src={l.caption.url} srcLang="pt-BR" label="Português" default />}
               </video>
               {l.transcript && <a href={l.transcript.url} target="_blank" rel="noopener">Abrir transcrição</a>}
