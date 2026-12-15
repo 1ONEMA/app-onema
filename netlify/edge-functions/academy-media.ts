@@ -1,7 +1,7 @@
 /**
  * Vídeos das aulas servidos pela borda da Netlify (Edge Function), sem passar pela Function da API:
  * sem partida a frio, sem consulta ao banco e sem o limite de ~6 MB por resposta. A URL é assinada pela API
- * (HMAC com APP_SECRET) e carrega os dados do arquivo; a integridade de cada parte é verificada no envio e na aprovação.
+ * (HMAC com MEDIA_EDGE_SECRET, variável não secreta para ser legível na borda) e carrega os dados do arquivo; a integridade de cada parte é verificada no envio e na aprovação.
  */
 import { getStore } from '@netlify/blobs';
 
@@ -25,8 +25,8 @@ export default async (req: Request) => {
   const q = url.searchParams;
   const exp = Number(q.get('exp')), size = Number(q.get('s')), cs = Number(q.get('cs')), cc = Number(q.get('cc'));
   const key = q.get('k') ?? '', mime = q.get('t') ?? '', sig = q.get('sig') ?? '';
-  const secret = Netlify.env.get('APP_SECRET');
-  if (!secret) return fail(500, 'Configuração ausente.');
+  const secret = Netlify.env.get('MEDIA_EDGE_SECRET');
+  if (!secret || secret.length < 32) return fail(500, 'Configuração ausente.');
   if (!(size > 0 && cs > 0 && cc > 0) || !key || !mime) return fail(400, 'Link de mídia inválido.');
   if (exp < Math.floor(Date.now() / 1000)) return fail(403, 'Link de mídia expirado. Recarregue a aula.');
   const expected = await sign(`edge.${id}.${exp}.${key}.${size}.${cs}.${cc}.${mime}`, secret);
