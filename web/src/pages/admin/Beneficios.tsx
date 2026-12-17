@@ -59,7 +59,7 @@ function Vouchers({ canEdit }: { canEdit: boolean }) {
             <thead><tr><th>ID</th><th>Beneficiário</th><th>Serviço</th><th>Tipo</th><th>Validade</th><th>Usos</th><th>Status</th><th /></tr></thead>
             <tbody>{data.vouchers.map((v: any) => (
               <tr key={v.id}><td className="mono">{v.code}</td><td>{v.beneficiary.name}<div className="small muted">{v.beneficiary.email}</div></td><td>{v.itemCode === 'ACADEMY_JORNADA' ? 'Jornada de Integração' : v.itemCode}</td>
-                <td>{KIND_LABEL[v.kind]}{v.kind === 'PERCENTUAL' ? ` · ${bpsPct(v.value)}` : v.kind === 'VALOR_FIXO' ? ` · ${money(v.value)}` : ''}</td>
+                <td>{KIND_LABEL[v.kind]}{v.kind === 'PERCENTUAL' ? ` · ${bpsPct(v.value)}` : v.kind === 'VALOR_FIXO' ? ` · ${money(v.value)}` : ''}{v.noPayout ? ' · sem repasse' : ''}</td>
                 <td className="nowrap">{date(`${v.validFrom}T12:00:00Z`)} a {date(`${v.validTo}T12:00:00Z`)}</td><td>{v.used}/{v.maxUses}{v.reserved ? ` (+${v.reserved} reservado)` : ''}</td>
                 <td><Badge tone={STATUS_TONE[v.status]}>{STATUS_LABEL[v.status]}</Badge></td><td><button className="linklike" onClick={() => setOpen(v.id)}>Detalhes</button></td></tr>
             ))}</tbody>
@@ -93,13 +93,16 @@ function GrantForm({ onDone }: { onDone: () => void }) {
   const [reasonCategory, setReasonCategory] = useState('RELACIONAMENTO');
   const [reasonText, setReasonText] = useState('');
   const [confirmSubsidy, setConfirmSubsidy] = useState(false);
+  const [noPayout, setNoPayout] = useState(false);
   const preview = useSubmit<any>();
   const save = useSubmit<any>();
   const [impact, setImpact] = useState<any>(null);
   const code = academy ? 'ACADEMY_JORNADA' : itemCode.trim().toUpperCase();
+  const canNoPayout = !academy && kind === 'CORTESIA_INTEGRAL';
+  const sendNoPayout = canNoPayout && noPayout;
   const numValue = kind === 'PERCENTUAL' ? pctToBps(value || '0') : kind === 'VALOR_FIXO' ? reais(value || '0') : 0;
   async function calc() {
-    const r = await preview.run('POST', '/api/admin/vouchers/preview', { itemCode: code, kind, value: numValue });
+    const r = await preview.run('POST', '/api/admin/vouchers/preview', { itemCode: code, kind, value: numValue, noPayout: sendNoPayout });
     if (r) { setImpact(r.impact); setConfirmSubsidy(false); }
   }
   async function submit(e: FormEvent) {
@@ -107,7 +110,7 @@ function GrantForm({ onDone }: { onDone: () => void }) {
     if (!beneficiary) return;
     const r = await save.run('POST', '/api/admin/vouchers', {
       beneficiaryId: beneficiary.id, responsibleId: responsible?.id ?? null, itemCode: code, kind, value: numValue,
-      validTo, maxUses, reasonCategory, reasonText, confirmSubsidy,
+      validTo, maxUses, reasonCategory, reasonText, confirmSubsidy, noPayout: sendNoPayout,
     });
     if (r) onDone();
   }
@@ -151,6 +154,12 @@ function GrantForm({ onDone }: { onDone: () => void }) {
           <input inputMode="decimal" value={value} onChange={(e) => { setValue(e.target.value); setImpact(null); }} placeholder={kind === 'PERCENTUAL' ? '30' : '50,00'} />
         </Field>
       )}
+      {canNoPayout && (
+        <label className="choice mt">
+          <input type="checkbox" checked={noPayout} onChange={(e) => { setNoPayout(e.target.checked); setImpact(null); }} />
+          <span><strong>Sem repasse ao especialista</strong> — o atendimento desta cortesia não gera repasse.</span>
+        </label>
+      )}
       <div className="two">
         <Field label="Válido até" error={fieldError(save.error, 'validTo')}><input type="date" value={validTo} onChange={(e) => setValidTo(e.target.value)} required /></Field>
         <Field label="Quantidade de utilizações"><input type="number" min={1} max={50} value={maxUses} onChange={(e) => setMaxUses(Number(e.target.value))} /></Field>
@@ -166,7 +175,7 @@ function GrantForm({ onDone }: { onDone: () => void }) {
           <div className="price-line"><span>{impact.itemCode} · {impact.itemName}</span><strong>{money(impact.priceCents)}</strong></div>
           <div className="price-line"><span>Benefício</span><strong>− {money(impact.discountCents)}</strong></div>
           <div className="price-line"><span>{impact.academy ? 'Especialista paga antes de cartão' : 'Cliente paga antes de cartão'}</span><strong>{money(impact.clientPaysCents)}</strong></div>
-          {!impact.academy && <div className="price-line"><span>Repasse especialista (integral)</span><strong>{money(impact.payoutCents)}</strong></div>}
+          {!impact.academy && <div className="price-line"><span>{impact.noPayout ? 'Repasse especialista (sem repasse)' : 'Repasse especialista (integral)'}</span><strong>{money(impact.payoutCents)}</strong></div>}
           <div className="price-line total"><span>Saldo antes de custos</span><strong>{money(impact.balanceCents)}</strong></div>
           {negative && (
             <label className="choice mandatory mt">
@@ -201,7 +210,7 @@ function VoucherDetail({ id, canEdit, onChange }: { id: string; canEdit: boolean
         <dt>ID</dt><dd className="mono">{v.code}</dd>
         <dt>Status</dt><dd><Badge tone={STATUS_TONE[v.status]}>{STATUS_LABEL[v.status]}</Badge></dd>
         <dt>Beneficiário</dt><dd>{v.beneficiary.name}{v.responsible ? ` · responsável: ${v.responsible.name}` : ''}</dd>
-        <dt>Serviço</dt><dd>{v.itemCode === 'ACADEMY_JORNADA' ? 'Jornada de Integração (ONEMA ONE)' : v.itemCode} · {KIND_LABEL[v.kind]}</dd>
+        <dt>Serviço</dt><dd>{v.itemCode === 'ACADEMY_JORNADA' ? 'Jornada de Integração (ONEMA ONE)' : v.itemCode} · {KIND_LABEL[v.kind]}{v.noPayout ? ' · sem repasse' : ''}</dd>
         <dt>Motivo (interno)</dt><dd>{REASON_LABEL[v.reasonCategory]} — {v.reasonText}</dd>
         {v.preview && <><dt>Impacto autorizado</dt><dd>Cliente {money(v.preview.clientPaysCents)} · repasse {money(v.preview.payoutCents)} · saldo {money(v.preview.balanceCents)}{v.subsidyConfirmed ? ' · subsídio confirmado' : ''}</dd></>}
         <dt>Concedido por</dt><dd>{v.createdBy} · {dateTime(v.createdAt)}</dd>

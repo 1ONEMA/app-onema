@@ -164,6 +164,28 @@ describe('ONEMA Voucher — fluxo do paciente', () => {
     expect((await c.post(`/api/documents/${w.body.documents[0].id}/resend`)).status).toBe(429);
   });
 
+  it('cortesia "sem repasse" (definida pela Central/RT): nenhum repasse reservado, atos com repasse zero e comprovante na conclusão', async () => {
+    const rt = await loginAs(app, 'rt');
+    // "sem repasse" só vale para cortesia integral
+    expect((await grant(rt, { kind: 'PERCENTUAL', value: 3000, noPayout: true })).body.error.code).toBe('NO_PAYOUT_NOT_ALLOWED');
+    const prev = await rt.post('/api/admin/vouchers/preview', { itemCode: 'CAT-01', kind: 'CORTESIA_INTEGRAL', noPayout: true });
+    expect(prev.body.impact).toMatchObject({ payoutCents: 0, balanceCents: 0, subsidyCents: 0, noPayout: true });
+    const g = await grant(rt, { kind: 'CORTESIA_INTEGRAL', noPayout: true });
+    expect(g.body.voucher).toMatchObject({ noPayout: true, subsidyConfirmed: false });
+    const c = new Client(app); await c.login(emailOf('paciente'));
+    const req = await acceptedRequest(c);
+    expect(JSON.stringify(req.quote)).not.toMatch(/repasse|payout|noPayout/i);
+    const r = await c.post(`/api/care/requests/${req.id}/checkout`, { quoteVersion: req.quoteVersion, paymentMethod: 'ASAAS', expectedTotalCents: 0 }, true);
+    expect(r.status).toBe(201);
+    const o = await one<any>('SELECT * FROM service_orders');
+    expect(o).toMatchObject({ status: 'PAID', provider: 'CORTESIA', final_price_cents: 0, subsidy_cents: 0, no_payout: 1 });
+    expect((await one<any>('SELECT COUNT(*) AS n FROM payout_entries')).n).toBe(0);
+    expect((await all<any>('SELECT unit_payout_cents FROM care_events WHERE order_id = ?', o.id)).every((e) => e.unit_payout_cents === 0)).toBe(true);
+    // concluído: comprovante de cortesia sem depender de validação de repasse
+    await run(`UPDATE care_events SET status = 'CONCLUIDO', completed_at = ? WHERE order_id = ?`, new Date().toISOString(), o.id);
+    expect((await c.get('/api/care/wallet')).body.documents).toHaveLength(1);
+  });
+
   it('desconto parcial + crédito 3x com tarifa do RT: desconto antes do cartão, cobrança restrita e parcelada; desistência libera o voucher', async () => {
     useAsaas('$aact_hmlg_chave_ficticia');
     const fake = fakeAsaas('$aact_hmlg_chave_ficticia');

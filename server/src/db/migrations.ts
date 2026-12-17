@@ -2253,4 +2253,9 @@ CREATE TABLE payout_receipts (
 );
 CREATE INDEX ix_payout_receipts_specialist ON payout_receipts(specialist_id);
 ` },
+  { name: '042_voucher_no_payout', sql: `
+-- Cortesia integral "sem repasse": marcada pela Central/RT no voucher; o atendimento não gera repasse ao especialista.
+ALTER TABLE vouchers ADD COLUMN no_payout INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE service_orders ADD COLUMN no_payout INTEGER NOT NULL DEFAULT 0;
+` },
 ];

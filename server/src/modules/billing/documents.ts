@@ -37,7 +37,7 @@ async function courtesyReady(ownerId: string | null) {
       AND EXISTS (SELECT 1 FROM care_events e WHERE e.order_id = o.id AND e.status = 'CONCLUIDO')
       AND NOT EXISTS (SELECT 1 FROM care_events e WHERE e.order_id = o.id AND e.status NOT IN ('CONCLUIDO','CANCELADO'))
       AND NOT EXISTS (SELECT 1 FROM care_events e LEFT JOIN payout_entries p ON p.event_id = e.id
-        WHERE e.order_id = o.id AND e.status = 'CONCLUIDO' AND (p.id IS NULL OR p.validated_at IS NULL OR p.status = 'RECUSADO'))
+        WHERE e.order_id = o.id AND e.status = 'CONCLUIDO' AND (CASE WHEN p.id IS NULL THEN o.no_payout = 0 ELSE (p.validated_at IS NULL OR p.status = 'RECUSADO') END))
     ORDER BY o.created_at LIMIT 50`, ...(ownerId ? [ownerId] : []));
 }
 

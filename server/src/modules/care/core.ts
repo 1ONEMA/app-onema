@@ -114,7 +114,9 @@ export async function placeOrder(inp: PlaceOrderInput) {
     throw conflict('ALREADY_CONTRACTED', 'Este monitoramento mensal já está contratado neste mês. CAT-08 e PAC-05 são a mesma oferta: não há segunda cobrança.');
   }
   const orderId = uid();
-  const subsidy = q.voucher ? Math.max(0, (version.payout_total_cents ?? 0) - net) : 0;
+  // Cortesia "sem repasse" (definida pela Central/RT no voucher): sem repasse, logo sem subsídio.
+  const noPayout = !!(courtesy && q.voucher && (await one<any>('SELECT no_payout FROM vouchers WHERE id = ?', q.voucher.id))?.no_payout);
+  const subsidy = q.voucher && !noPayout ? Math.max(0, (version.payout_total_cents ?? 0) - net) : 0;
   const provider = courtesy ? 'CORTESIA' : config.paymentProvider;
   const snapshot = {
     item: publicOffer(offer), versionId: version.id, versionNo: version.version, components,
@@ -129,12 +131,12 @@ export async function placeOrder(inp: PlaceOrderInput) {
     await run(`INSERT INTO service_orders (id, patient_id, catalog_item_id, item_code, item_name, item_kind, full_price_cents, discount_cents, final_price_cents,
          payout_basis_cents, no_discount_reason, status, provider, created_at, request_id, version_id, version_no, canonical_code, billing_period,
          payout_total_cents, acts_total, snapshot_json, cycle_id, payment_modality, installments, net_commercial_cents, card_fee_cents, fee_table_version,
-         voucher_id, voucher_discount_cents, subsidy_cents) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+         voucher_id, voucher_discount_cents, subsidy_cents, no_payout) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       orderId, inp.patientId, item.id, item.code, item.name, item.kind, q.fullPriceCents, q.discountCents, chargeTotal,
       q.fullPriceCents, q.noDiscountReason, 'PENDING_PAYMENT', provider, now, inp.request?.id ?? null, version.id, version.version,
       item.canonical_code ?? item.code, period, version.payout_total_cents, version.acts_total, JSON.stringify(snapshot), q.primeDiscountCents ? cycle!.id : null,
       courtesy ? 'CORTESIA' : modality, opt?.installments ?? 1, net, opt?.surchargeCents ?? 0, courtesy ? null : fees.version,
-      q.voucher?.id ?? null, q.voucherDiscountCents, subsidy);
+      q.voucher?.id ?? null, q.voucherDiscountCents, subsidy, noPayout ? 1 : 0);
   } catch (e) {
     if (isUniqueViolation(e)) throw conflict('ALREADY_CONTRACTED', 'Já existe um pedido em andamento ou pago para esta contratação.');
     throw e;
@@ -213,10 +215,12 @@ async function releaseOrder(o: any, now: string, actorId: string | null, correla
     await audit({ actorId, action: 'DESCONTO_USADO', subjectType: 'service_order', subjectId: o.id, correlationId });
   }
   await useVoucherForOrder(o.id, actorId, correlationId);
+  // Cortesia "sem repasse": os atos ficam com repasse zero (a oferta ao especialista já mostra isso) e nenhum repasse é reservado.
+  if (o.no_payout) await run('UPDATE care_events SET unit_payout_cents = 0, updated_at = ? WHERE order_id = ?', now, o.id);
   // Motor de ofertas (PAC-03): só o primeiro evento entra em oferta; os demais ficam "A programar" (uma única vez).
   await onOrderPaid(o.id, o.request_id ?? null);
   // Reserva do repasse integral por evento (unicidade por evento impede reserva dupla). Desconto e cortesia não reduzem o repasse.
-  for (const e of await all<any>('SELECT id, unit_payout_cents FROM care_events WHERE order_id = ?', o.id)) {
+  if (!o.no_payout) for (const e of await all<any>('SELECT id, unit_payout_cents FROM care_events WHERE order_id = ?', o.id)) {
     await run(`INSERT INTO payout_entries (id, order_id, event_id, amount_cents, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?)
          ON CONFLICT (event_id) DO NOTHING`, uid(), o.id, e.id, e.unit_payout_cents, 'RESERVADO', now, now);
   }
