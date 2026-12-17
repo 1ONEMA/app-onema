@@ -26,7 +26,7 @@ const dateStr = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Data inválida (AAAA-MM
 const todaySP = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
 
 /** Impacto antes de autorizar: quanto o cliente paga (antes do cartão), repasse integral e saldo antes de custos. */
-async function impact(itemCode: string, kind: string, value: number) {
+async function impact(itemCode: string, kind: string, value: number, noPayout = false) {
   if (itemCode.toUpperCase() === ACADEMY_VOUCHER_ITEM) {
     // Taxa da Jornada de Integração (ONEMA ONE): sem repasse; paga pela especialista.
     const price = config.academyFeeCents;
@@ -43,7 +43,7 @@ async function impact(itemCode: string, kind: string, value: number) {
   const price: number = offer.version.price_cents;
   const discount = voucherDiscount({ kind, value }, price);
   const clientPays = price - discount;
-  const payout: number = offer.version.payout_total_cents ?? 0;
+  const payout: number = noPayout ? 0 : offer.version.payout_total_cents ?? 0;
   const balance = clientPays - payout;
   return {
     itemCode: offer.item.code, itemName: offer.item.name, priceCents: price, discountCents: discount, clientPaysCents: clientPays,
@@ -57,8 +57,11 @@ const voucherBody = z.object({
   itemCode: z.string().trim().min(2).max(40),
   kind: z.enum(VOUCHER_KINDS),
   value: z.number().int().min(0).max(10_000_000).default(0),
+  /** Só na cortesia integral de serviço assistencial: o atendimento não gera repasse ao especialista. */
+  noPayout: z.boolean().optional().default(false),
 });
-const checkValue = (b: { kind: string; value: number }) => {
+const checkValue = (b: { kind: string; value: number; noPayout?: boolean; itemCode?: string }) => {
+  if (b.noPayout && (b.kind !== 'CORTESIA_INTEGRAL' || b.itemCode?.toUpperCase() === ACADEMY_VOUCHER_ITEM)) throw unprocessable('NO_PAYOUT_NOT_ALLOWED', '"Sem repasse" vale só para cortesia integral de atendimento.');
   if (b.kind === 'PERCENTUAL' && (b.value < 1 || b.value > 10000)) throw unprocessable('INVALID_VALUE', 'Percentual entre 0,01% e 100%.');
   if (b.kind === 'VALOR_FIXO' && b.value < 1) throw unprocessable('INVALID_VALUE', 'Informe o valor do desconto.');
 };
@@ -68,7 +71,7 @@ const adminVoucherView = (v: any) => ({
   beneficiary: { id: v.beneficiary_id, name: v.beneficiary_name ?? null, email: v.beneficiary_email ?? null },
   responsible: v.responsible_id ? { id: v.responsible_id, name: v.responsible_name ?? null } : null,
   validFrom: v.valid_from, validTo: v.valid_to, maxUses: v.max_uses, used: Number(v.used ?? 0), reserved: Number(v.reserved ?? 0),
-  reasonCategory: v.reason_category, reasonText: v.reason_text, subsidyConfirmed: !!v.subsidy_confirmed,
+  reasonCategory: v.reason_category, reasonText: v.reason_text, subsidyConfirmed: !!v.subsidy_confirmed, noPayout: !!v.no_payout,
   preview: v.preview_json ? JSON.parse(v.preview_json) : null, createdBy: v.created_by_name ?? v.created_by, createdAt: v.created_at, updatedAt: v.updated_at,
 });
 const VOUCHER_SELECT = `SELECT v.*, b.name AS beneficiary_name, b.email AS beneficiary_email, r.name AS responsible_name, c.name AS created_by_name,
@@ -150,7 +153,7 @@ export async function billingAdminRoutes(app: FastifyInstance) {
     requireRoles(req, [...RT_CEO]);
     const b = parse(voucherBody, req.body);
     checkValue(b);
-    return { impact: await impact(b.itemCode, b.kind, b.value) };
+    return { impact: { ...(await impact(b.itemCode, b.kind, b.value, b.noPayout)), noPayout: b.noPayout } };
   });
 
   app.post('/api/admin/vouchers', async (req) => {
@@ -168,7 +171,7 @@ export async function billingAdminRoutes(app: FastifyInstance) {
     const ben = await one<any>(`SELECT u.id FROM users u WHERE u.id = ? AND ${academy ? SPECIALIST_SQL : PATIENT_SQL}`, b.beneficiaryId);
     if (!ben) throw unprocessable('BENEFICIARY_NOT_FOUND', academy ? 'Selecione um cadastro de especialista (ou candidata) existente.' : 'Selecione um cadastro de paciente existente.');
     if (b.responsibleId && !(await one('SELECT 1 AS ok FROM users WHERE id = ?', b.responsibleId))) throw unprocessable('RESPONSIBLE_NOT_FOUND', 'Responsável não encontrado.');
-    const imp = await impact(b.itemCode, b.kind, b.value);
+    const imp = await impact(b.itemCode, b.kind, b.value, b.noPayout);
     // Saldo negativo exige confirmação explícita e registro do subsídio ONEMA.
     if (imp.balanceCents < 0 && !b.confirmSubsidy) throw unprocessable('SUBSIDY_CONFIRMATION_REQUIRED', `Saldo negativo de ${(imp.subsidyCents / 100).toFixed(2).replace('.', ',')}: confirme o subsídio ONEMA para autorizar.`, { impact: imp });
     return await tx(async () => {
@@ -176,10 +179,10 @@ export async function billingAdminRoutes(app: FastifyInstance) {
       const code = `VCH-${String(seq).padStart(6, '0')}`;
       const id = uid(), now = nowIso();
       await run(`INSERT INTO vouchers (id, code, beneficiary_id, responsible_id, item_code, kind, value, valid_from, valid_to, max_uses, reason_category, reason_text,
-          status, subsidy_confirmed, preview_json, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          status, subsidy_confirmed, preview_json, created_by, created_at, updated_at, no_payout) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         id, code, b.beneficiaryId, b.responsibleId ?? null, imp.itemCode, b.kind, b.kind === 'CORTESIA_INTEGRAL' ? 10000 : b.value, validFrom, b.validTo, b.maxUses,
-        b.reasonCategory, b.reasonText, 'ATIVO', imp.balanceCents < 0 ? 1 : 0, JSON.stringify(imp), a.userId, now, now);
-      await voucherEvent(id, 'CONCEDIDO', a.userId, { kind: b.kind, value: b.value, itemCode: imp.itemCode, validFrom, validTo: b.validTo, maxUses: b.maxUses, subsidyCents: imp.subsidyCents });
+        b.reasonCategory, b.reasonText, 'ATIVO', imp.balanceCents < 0 ? 1 : 0, JSON.stringify(imp), a.userId, now, now, b.noPayout ? 1 : 0);
+      await voucherEvent(id, 'CONCEDIDO', a.userId, { kind: b.kind, value: b.value, noPayout: b.noPayout, itemCode: imp.itemCode, validFrom, validTo: b.validTo, maxUses: b.maxUses, subsidyCents: imp.subsidyCents });
       await audit({ actorId: a.userId, action: 'VOUCHER_CONCEDIDO', subjectType: 'voucher', subjectId: id, correlationId: req.correlationId, meta: { code, beneficiary: b.beneficiaryId, subsidyCents: imp.subsidyCents } });
       return { voucher: adminVoucherView((await one<any>(`${VOUCHER_SELECT} WHERE v.id = ?`, id))!) };
     });

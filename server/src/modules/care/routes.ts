@@ -613,7 +613,7 @@ export async function careRoutes(app: FastifyInstance) {
   app.post('/api/care/specialist/events/:id/complete', async (req) => {
     const a = await specialist(req);
     const { id } = parse(idParam, req.params);
-    return await tx(async () => {
+    const r = await tx(async () => {
       const now = nowIso();
       const ev = await one<any>(`SELECT e.modality, e.started_at, e.patient_signed_at, (SELECT status FROM care_evolutions v WHERE v.event_id = e.id) AS evolution FROM care_events e WHERE e.id = ? AND e.specialist_id = ?`, id, a.userId);
       if (ev?.modality === 'PRESENCIAL' && !ev.started_at) throw unprocessable('VISIT_NOT_STARTED', 'Inicie o atendimento com o código do paciente antes de concluir.');
@@ -623,11 +623,14 @@ export async function careRoutes(app: FastifyInstance) {
       const r = await run(`UPDATE care_events SET status = 'CONCLUIDO', completed_at = ?, updated_at = ? WHERE id = ? AND status = 'ACEITO' AND specialist_id = ?`, now, now, id, a.userId);
       if (!r.changes) throw conflict('EVENT_NOT_ACCEPTED', 'Só é possível concluir um atendimento aceito por você.');
       // Liquidação segue o mecanismo aprovado da operação: aqui o repasse fica "a liquidar" (sem nova regra).
-      await run(`UPDATE payout_entries SET status = 'A_LIQUIDAR', updated_at = ? WHERE event_id = ? AND status = 'RESERVADO'`, now, id);
+      const pay = await run(`UPDATE payout_entries SET status = 'A_LIQUIDAR', updated_at = ? WHERE event_id = ? AND status = 'RESERVADO'`, now, id);
       await audit({ actorId: a.userId, action: 'CARE_EVENT_COMPLETED', subjectType: 'care_event', subjectId: id, correlationId: req.correlationId });
-      await notifyRole(['OPERADOR_CENTRAL'], 'Atendimento para validar', 'Um atendimento foi concluído e assinado pelo paciente. Valide em Central › Financeiro para programar o repasse.');
-      return { ok: true };
+      if (pay.changes) await notifyRole(['OPERADOR_CENTRAL'], 'Atendimento para validar', 'Um atendimento foi concluído e assinado pelo paciente. Valide em Central › Financeiro para programar o repasse.');
+      return { ok: true, noPayout: !pay.changes };
     });
+    // Cortesia "sem repasse": não há validação de repasse; o comprovante de cortesia sai na conclusão.
+    if (r.noPayout) await issuePendingCourtesyReceipts(null, req.correlationId);
+    return { ok: true };
   });
 
   // ---------- Webhook do provedor (sandbox; contrato do provedor real — Asaas — pendente de CNPJ) ----------
