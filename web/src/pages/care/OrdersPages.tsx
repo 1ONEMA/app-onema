@@ -1,5 +1,7 @@
 import { PendingPayment } from '../../ui/AsaasPay';
-import { EVO_SECTIONS } from './WalletPage';
+import { walletMark } from './WalletPage';
+import { ClinicalReport } from '../../ui/ClinicalReport';
+import { useAuth } from '../../lib/auth';
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { VideoCall } from '../../ui/VideoCall';
@@ -102,6 +104,7 @@ function Stars({ eventId, current, onDone }: { eventId: string; current: number 
 
 /** Assinatura do atendimento pelo paciente/responsável, com a evolução registrada à vista. */
 function SignCard({ event: e, onDone }: { event: any; onDone: () => void }) {
+  const { me } = useAuth();
   const [name, setName] = useState('');
   const [ok, setOk] = useState(false);
   const s = useSubmit<any>();
@@ -109,7 +112,8 @@ function SignCard({ event: e, onDone }: { event: any; onDone: () => void }) {
     <div className="sign-card" role="region" aria-label="Assinar atendimento">
       <strong>Confirme o atendimento</strong>
       <p className="small mb0">A especialista registrou a evolução abaixo. Confira e assine para confirmar que o atendimento foi realizado.</p>
-      <dl className="kv small">{EVO_SECTIONS.map(([k, l]) => e.evolution?.[k] && <Fragment key={k}><dt>{l}</dt><dd>{e.evolution[k]}</dd></Fragment>)}</dl>
+      <ClinicalReport patientName={me?.user?.name} careAt={e.started_at} service={e.label} content={e.evolution ?? {}}
+        author={e.specialist_name ?? 'Especialista ONEMA'} coren={e.specialist_coren} watermark={walletMark(me?.user?.name)} />
       <label className="field"><span className="small">Seu nome completo</span><input type="text" autoComplete="name" value={name} onChange={(ev) => setName(ev.target.value)} /></label>
       <label className="choice mandatory"><input type="checkbox" checked={ok} onChange={(ev) => setOk(ev.target.checked)} /><span>Confirmo que o atendimento foi realizado.</span></label>
       <Alert error={s.error} />

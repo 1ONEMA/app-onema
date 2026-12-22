@@ -61,8 +61,8 @@
 .rp-logo-link { flex: 0 0 auto; line-height: 0; }
 .rp-logo { display: block; height: 48px; width: auto; max-width: 46vw; object-fit: contain; }
 .rp-title { min-width: 0; padding-left: 16px; border-left: 1px solid var(--rp-line); }
-.rp-title h1 { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: 0.02em; color: var(--rp-blue); }
-.rp-title p { margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var(--rp-teal-text); }
+.rp-title .rp-title-main { margin: 0; font-size: 20px; line-height: 1.25; font-weight: 700; letter-spacing: 0.02em; color: var(--rp-blue); }
+.rp-title p:not(.rp-title-main) { margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var(--rp-teal-text); }
 
 .rp-ident { padding-bottom: 14px; margin-bottom: 18px; border-bottom: 1px solid var(--rp-line); }
 .rp-ident-row { display: flex; flex-wrap: wrap; column-gap: 32px; row-gap: 2px; margin: 0 0 4px; }
@@ -72,7 +72,7 @@
 
 /* Seções: título acima, texto em largura total; parágrafos e quebras como registrados. */
 .rp-section { margin: 0 0 18px; break-inside: auto; }
-.rp-section h2 {
+.rp-section .rp-sec-title {
   margin: 0 0 4px;
   font-size: 16px;
   line-height: 1.3;
@@ -141,13 +141,39 @@
 }
 .rp-watermark-row:nth-child(even) { transform: translateX(calc(var(--rp-wm-size, 17px) * 12)); }
 
+/* Relatório dentro das telas do app (Carteira, teleatendimento, apoio autorizado, visita):
+ * mesmo documento, com a marca d'água presa ao próprio documento. */
+.rp-embed {
+  --rp-blue: #00307E;
+  --rp-blue-2: #1772FE;
+  --rp-teal: #02C0A4;
+  --rp-teal-text: #00806D;
+  --rp-ink: #1C2B45;
+  --rp-muted: #53627A;
+  --rp-line: #D5DFEA;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: #fff;
+  color: var(--rp-ink);
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: left;
+}
+.rp-embed + .rp-embed { margin-top: 16px; }
+.rp-doc-inner { position: relative; z-index: 1; }
+.rp-embed .rp-logo { height: 40px; }
+.rp-subtitle { margin: -6px 0 14px; font-size: 14px; font-weight: 600; color: var(--rp-teal-text); }
+.rp-watermark.rp-watermark-local { position: absolute; z-index: 0; }
+.rp-watermark-local .rp-watermark-grid { width: 400%; }
+
 @media (max-width: 600px) {
   .rp-main { padding: 12px 16px 32px; }
   .rp-doc { padding: 16px; border-radius: 12px; }
   .rp-header { flex-direction: column; align-items: flex-start; gap: 10px; }
   .rp-logo { height: 40px; max-width: 70vw; }
   .rp-title { padding-left: 0; border-left: 0; }
-  .rp-title h1 { font-size: 18px; }
+  .rp-title .rp-title-main { font-size: 18px; }
   .rp-ident-row { flex-direction: column; }
 }
 
@@ -171,9 +197,9 @@
   .rp-main { max-width: none; margin: 0; padding: 0; }
   .rp-doc { border: 0; border-radius: 0; padding: 0; }
   .rp-logo { height: 14mm; max-width: 60mm; }
-  .rp-title h1 { font-size: 15pt; }
+  .rp-title .rp-title-main { font-size: 15pt; }
   .rp-title p, .rp-share, .rp-sign p + p { font-size: 9.5pt; }
-  .rp-section h2 { font-size: 11.5pt; }
+  .rp-section .rp-sec-title { font-size: 11.5pt; }
   .rp-notice { font-size: 8.5pt; }
   .rp-logo-link { pointer-events: none; }
   .rp-watermark { opacity: 0.05; -webkit-print-color-adjust: exact; print-color-adjust: exact; }

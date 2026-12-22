@@ -5,7 +5,9 @@ import { useApi, useLiveApi, useSubmit } from '../../lib/hooks';
 import { OfflineNotice, fromLocalInput, toLocalInput } from '../../ui/Live';
 import { Alert, Badge, Button, ErrorState, Field, Loading, PageHeader, fieldError } from '../../ui/ui';
 import { IconCheck, IconShield } from '../../ui/icons';
-import { EVO_SECTIONS } from './WalletPage';
+import { EVO_SECTIONS, reportService, walletMark } from './WalletPage';
+import { ClinicalReport, recordCode } from '../../ui/ClinicalReport';
+import { useAuth } from '../../lib/auth';
 import { CarePlanEditor } from '../carteira/CarteiraPages';
 import { VideoCall } from '../../ui/VideoCall';
 import { DocLink } from '../../ui/DocViewer';
@@ -118,7 +120,7 @@ export function VisitPage() {
             <>
               <section className="flow-card mt">
                 <h2>Evolução de enfermagem <Badge>Assinada</Badge></h2>
-                {signed ? <dl className="kv">{EVO_SECTIONS.map(([k, l]) => (data.evolution.content as any)[k] && <div key={k} className="contents"><dt>{l}</dt><dd>{(data.evolution.content as any)[k]}</dd></div>)}</dl> : <p className="muted">Sem evolução registrada.</p>}
+                {signed ? <SignedEvolution data={data} /> : <p className="muted">Sem evolução registrada.</p>}
               </section>
               {signed && <CarePlanEditor eventId={id!} />}
               <PopPanel eventId={id!} active={false} />
@@ -152,7 +154,7 @@ export function VisitPage() {
       <section className="flow-card mt" aria-disabled={!started}>
         <h2>2. Evolução de enfermagem {signed && <Badge>Assinada</Badge>}</h2>
         {!started ? <p className="muted">Disponível depois de iniciar o atendimento.</p> : signed ? (
-          <dl className="kv">{EVO_SECTIONS.map(([k, l]) => (data.evolution.content as any)[k] && <div key={k} className="contents"><dt>{l}</dt><dd>{(data.evolution.content as any)[k]}</dd></div>)}</dl>
+          <SignedEvolution data={data} />
         ) : (
           <>
             <p className="muted">Fale a evolução como você faria no prontuário. A Kary organiza nas seções e você revisa antes de assinar. {!data.aiEnabled && <strong>Organização por IA ainda não configurada: preencha as seções manualmente.</strong>}</p>
@@ -312,7 +314,7 @@ function OnlineCallCard({ id, e, onChange }: { id: string; e: any; onChange: () 
       <SpecialistSchedule id={id} e={e} onChange={onChange} />
       {e.callScheduledAt && !e.callEndedAt && (
         <div className="mt">
-          <VideoCall busy={call.busy} error={call.error} onLeave={onChange} role="ESPECIALISTA" presenceUrl={Date.now() >= opensAt ? `/api/care/events/${id}/call/presence` : undefined}
+          <VideoCall busy={call.busy} error={call.error} onLeave={onChange} role="ESPECIALISTA" brandBackground presenceUrl={Date.now() >= opensAt ? `/api/care/events/${id}/call/presence` : undefined}
             enter={async () => { const r = await call.run('POST', `/api/care/events/${id}/call`); return r ? r.video : null; }} />
           {e.callStartedAt && <Button className="sm secondary mt" busy={end.busy} onClick={async () => { if (await end.run('POST', `/api/care/specialist/events/${id}/call-end`)) onChange(); }}>Encerrar chamada</Button>}
           <Alert error={end.error} />
@@ -320,5 +322,16 @@ function OnlineCallCard({ id, e, onChange }: { id: string; e: any; onChange: () 
       )}
       {e.callEndedAt && <div className="success" role="status"><IconCheck size={18} /> Chamada encerrada. Registre e assine a evolução abaixo.</div>}
     </div>
+  );
+}
+
+/** Evolução assinada no formato institucional do relatório (mesmo padrão da Carteira e do link compartilhado). */
+function SignedEvolution({ data }: { data: any }) {
+  const { me } = useAuth();
+  const name = data.visit?.patientName ?? null;
+  return (
+    <ClinicalReport patientName={name} recordId={recordCode(data.evolution.id)} careAt={data.event.startedAt ?? data.evolution.signedAt}
+      service={reportService(data.event.itemName, data.event.label)} content={data.evolution.content}
+      author={me?.user?.name ?? 'Especialista ONEMA'} signedAt={data.evolution.signedAt} watermark={walletMark(name)} />
   );
 }

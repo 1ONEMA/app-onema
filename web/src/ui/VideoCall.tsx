@@ -9,6 +9,53 @@ const OTHER_TEXT: Record<string, Record<string, string>> = {
   PACIENTE: { AGUARDANDO: 'Especialista entrou e está aguardando', CONECTADO: 'Participantes conectados', DESCONECTADO: 'Especialista desconectada — aguardando reconexão' },
   ESPECIALISTA: { AGUARDANDO: 'Paciente entrou e está aguardando', CONECTADO: 'Participantes conectados', DESCONECTADO: 'Paciente desconectado — aguardando reconexão' },
 };
+/** Fundo virtual institucional (ONEMA-TELE, 18/12/2026): especialistas e RT, só no computador. */
+export const BRAND_BACKGROUND = '/brand/onema-fundo-virtual.png';
+const isDesktop = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: fine) and (hover: hover)').matches
+  && !/Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
+
+/**
+ * Sala do Daily com o fundo institucional aplicado desde a prévia da câmera. Sem suporte do navegador ou com falha
+ * no processamento, a chamada continua normalmente (câmera original) e a especialista é orientada a usar ambiente reservado.
+ */
+function BrandedDailyFrame({ url }: { url: string }) {
+  const ref = useRef<HTMLIFrameElement>(null);
+  const [fallback, setFallback] = useState<string | null>(null);
+  const [plain, setPlain] = useState(false);
+  useEffect(() => {
+    let call: any = null;
+    let gone = false;
+    const tip = 'O fundo institucional não pôde ser aplicado neste navegador. Use um ambiente reservado e neutro antes de ligar a câmera.';
+    (async () => {
+      try {
+        const Daily = (await import('@daily-co/daily-js')).default;
+        if (gone || !ref.current) return;
+        if (!Daily.supportedBrowser().supportsVideoProcessing) { setFallback(tip); setPlain(true); return; }
+        const source = new URL(BRAND_BACKGROUND, window.location.origin).href;
+        const u = new URL(url);
+        const token = u.searchParams.get('t') ?? undefined;
+        u.searchParams.delete('t');
+        const inputSettings = { video: { processor: { type: 'background-image' as const, config: { source } } } };
+        call = Daily.wrap(ref.current, { showLeaveButton: false, inputSettings });
+        call.on('nonfatal-error', (ev: any) => { if (ev?.type === 'video-processor-error') setFallback(tip); });
+        await call.join({ url: u.toString(), token, inputSettings });
+      } catch {
+        // Falha ao carregar ou entrar pelo daily-js: segue pelo fluxo atual (sala sem processamento de câmera).
+        if (!gone) { try { await call?.destroy(); } catch { /* ignora */ } call = null; setFallback(tip); setPlain(true); }
+      }
+    })();
+    return () => { gone = true; void call?.destroy().catch(() => undefined); };
+  }, [url]);
+  return (
+    <>
+      {fallback && <p className="small caution" role="note">{fallback}</p>}
+      {plain
+        ? <iframe className="tele-video" src={url} title="Vídeo do atendimento" allow="camera; microphone; fullscreen; display-capture; autoplay" />
+        : <iframe ref={ref} className="tele-video" title="Vídeo do atendimento" allow="camera; microphone; fullscreen; display-capture; autoplay" />}
+    </>
+  );
+}
+
 const mmss = (ms: number) => `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
 
 /**
@@ -17,9 +64,11 @@ const mmss = (ms: number) => `${String(Math.floor(ms / 60000)).padStart(2, '0')}
  * e só começa a contar os 30 minutos com os dois presentes. A presença vem do Daily (quem está de fato na chamada);
  * na sala simulada de homologação, do sinal do app enquanto a sala está aberta.
  */
-export function VideoCall({ enter, busy, error, label = 'Entrar na sala', onLeave, presenceUrl, role }: {
+export function VideoCall({ enter, busy, error, label = 'Entrar na sala', onLeave, presenceUrl, role, brandBackground = false }: {
   enter: () => Promise<VideoInfo | null>; busy?: boolean; error?: ApiError | null; label?: string; onLeave?: () => void;
   presenceUrl?: string; role?: 'PACIENTE' | 'ESPECIALISTA';
+  /** Especialista/RT: aplica o fundo institucional no computador (paciente, celular e tablet seguem sem alteração). */
+  brandBackground?: boolean;
 }) {
   const [video, setVideo] = useState<VideoInfo | null>(null);
   const [joinedAt, setJoinedAt] = useState<number | null>(null);
@@ -64,7 +113,9 @@ export function VideoCall({ enter, busy, error, label = 'Entrar na sala', onLeav
           </p>
         )}
         {video.url && (left == null || left > 0) ? (
-          <iframe className="tele-video" src={video.url} title="Vídeo do atendimento" allow="camera; microphone; fullscreen; display-capture; autoplay" />
+          brandBackground && video.provider === 'DAILY' && isDesktop()
+            ? <BrandedDailyFrame url={video.url} />
+            : <iframe className="tele-video" src={video.url} title="Vídeo do atendimento" allow="camera; microphone; fullscreen; display-capture; autoplay" />
         ) : (
           <div className="tele-room-screen"><span>{video.url ? 'Tempo do atendimento encerrado' : 'Sala simulada (homologação)'}</span><strong>{left != null ? mmss(left) : '--:--'}</strong><span className="small">Sem gravação</span></div>
         )}

@@ -1,6 +1,7 @@
 import { Fragment } from 'react';
 import { CareTimeline } from '../care/OrdersPages';
-import { EVO_SECTIONS } from '../care/WalletPage';
+import { reportService } from '../care/WalletPage';
+import { ClinicalReport, recordCode } from '../../ui/ClinicalReport';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { dateTime, label, money } from '../../lib/format';
@@ -62,8 +63,9 @@ export function SupportViewPage() {
               {!view.data.documents.length ? <p className="muted">Nenhuma evolução registrada ainda.</p> : (
                 <ul className="list">{view.data.documents.map((d: any, i: number) => (
                   <li key={i}><details className="evo"><summary><strong>{d.label}</strong> <span className="small muted">· {dateTime(d.signedAt)}</span></summary>
-                    <dl className="kv mt">{EVO_SECTIONS.map(([k, l]) => d.content[k] && <Fragment key={k}><dt>{l}</dt><dd>{d.content[k]}</dd></Fragment>)}</dl>
-                    <p className="small muted mb0">Assinado por {d.specialist}.</p></details></li>
+                    <div className="mt"><ClinicalReport patientName={g.patientName} recordId={d.id ? recordCode(d.id) : null} careAt={d.careAt} service={reportService(d.itemName, d.label)}
+                      infoLines={[`Acesso autorizado por Paciente ${g.patientName} pela Carteira Digital ONEMA`]} content={d.content} author={d.specialist} coren={d.coren} signedAt={d.signedAt}
+                      watermark={`Acesso autorizado por Paciente ${g.patientName} pela Carteira Digital ONEMA`} /></div></details></li>
                 ))}</ul>
               )}</>
           ) : (

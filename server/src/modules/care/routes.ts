@@ -427,11 +427,11 @@ export async function careRoutes(app: FastifyInstance) {
       // Minhas notas fiscais e comprovantes (todos os titulares, com ou sem PRIME).
       documents: await walletDocuments(a.userId),
       // Evoluções de enfermagem assinadas pela especialista (registro clínico do titular).
-      clinicalDocuments: (await all<any>(`SELECT v.id, v.signed_at, v.content_json, e.label, o.item_name, u.name AS specialist_name,
+      clinicalDocuments: (await all<any>(`SELECT v.id, v.signed_at, v.content_json, e.label, e.started_at, o.item_name, u.name AS specialist_name,
           (SELECT sa.coren_number || '-' || sa.coren_uf FROM specialist_applications sa WHERE sa.user_id = v.specialist_id AND sa.status = 'APROVADA') AS specialist_coren
           FROM care_evolutions v JOIN care_events e ON e.id = v.event_id JOIN service_orders o ON o.id = v.order_id JOIN users u ON u.id = v.specialist_id
           WHERE v.patient_id = ? AND v.status = 'ASSINADA' ORDER BY v.signed_at DESC LIMIT 100`, a.userId))
-        .map((d) => ({ id: d.id, signedAt: d.signed_at, label: d.label, itemName: d.item_name, specialist: d.specialist_name, coren: d.specialist_coren, content: JSON.parse(d.content_json) })),
+        .map((d) => ({ id: d.id, signedAt: d.signed_at, careAt: d.started_at ?? d.signed_at, label: d.label, itemName: d.item_name, specialist: d.specialist_name, coren: d.specialist_coren, content: JSON.parse(d.content_json) })),
       // Registros de telenfermagem assinados (mesmo prontuário; vinculados ao atendimento de origem quando houver).
       teleNotes: await teleWalletNotes(a.userId),
     };

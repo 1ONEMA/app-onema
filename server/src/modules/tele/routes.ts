@@ -94,7 +94,9 @@ async function view(e: any, access: Access) {
   };
   // Oferta: dados mínimos para decidir o aceite (sem nome, contato ou conteúdo clínico).
   if (access === 'OFERTA') return { ...base, offerExpiresAt: e.offer_expires_at, preferred: e.offered_to === e.origin_specialist_id && !!e.offered_to };
-  const notes = await all<any>('SELECT * FROM tele_notes WHERE episode_id = ? ORDER BY version', e.id);
+  const notes = await all<any>(`SELECT n.*, u.name AS author_name,
+      (SELECT sa.coren_number || '-' || sa.coren_uf FROM specialist_applications sa WHERE sa.user_id = n.author_id AND sa.status = 'APROVADA') AS author_coren
+    FROM tele_notes n LEFT JOIN users u ON u.id = n.author_id WHERE n.episode_id = ? ORDER BY n.version`, e.id);
   return {
     ...base, reason: e.reason, protocolVersion: e.protocol_version, patientName: nameOf(e.patient_id), professionalName: nameOf(e.professional_id),
     originSpecialistName: nameOf(e.origin_specialist_id), originEventId: e.origin_event_id,
@@ -105,6 +107,7 @@ async function view(e: any, access: Access) {
     callStartedAt: e.call_started_at, callEndedAt: e.call_ended_at, failures: e.failures, outcomeReason: e.outcome_reason, outcomePlan: e.outcome_plan, closedAt: e.closed_at,
     notes: notes.filter((n) => n.status === 'ASSINADA' || access !== 'PACIENTE').map((n) => ({
       id: n.id, kind: n.kind, version: n.version, status: n.status, aiSuggested: !!n.ai_suggested, signedAt: n.signed_at, contentHash: n.content_hash,
+      author: n.author_name ?? null, authorCoren: n.author_coren ?? null,
       content: JSON.parse(n.content_json), dictation: access === 'PACIENTE' ? undefined : n.dictation, parentNoteId: n.parent_note_id,
     })),
     urgencyGuidance: URGENCY_GUIDANCE,
@@ -559,9 +562,10 @@ export async function teleRoutes(app: FastifyInstance) {
 
 /** Registros de telenfermagem assinados para a Carteira Digital (prontuário único do paciente). */
 export async function teleWalletNotes(patientId: string) {
-  const rows = await all<any>(`SELECT n.id, n.kind, n.version, n.signed_at, n.content_json, n.parent_note_id, e.id AS episode_id, e.protocol, e.modality, e.origin_event_id, u.name AS author
+  const rows = await all<any>(`SELECT n.id, n.kind, n.version, n.signed_at, n.content_json, n.parent_note_id, e.id AS episode_id, e.protocol, e.modality, e.origin_event_id, u.name AS author,
+      (SELECT sa.coren_number || '-' || sa.coren_uf FROM specialist_applications sa WHERE sa.user_id = n.author_id AND sa.status = 'APROVADA') AS author_coren
     FROM tele_notes n JOIN tele_episodes e ON e.id = n.episode_id JOIN users u ON u.id = n.author_id
     WHERE n.patient_id = ? AND n.status = 'ASSINADA' ORDER BY n.signed_at DESC LIMIT 100`, patientId);
   return rows.map((r) => ({ id: r.id, kind: r.kind, version: r.version, signedAt: r.signed_at, episodeId: r.episode_id, protocol: r.protocol,
-    modalityLabel: MODALITY_LABEL[r.modality as keyof typeof MODALITY_LABEL], originEventId: r.origin_event_id, author: r.author, parentNoteId: r.parent_note_id, content: JSON.parse(r.content_json) }));
+    modalityLabel: MODALITY_LABEL[r.modality as keyof typeof MODALITY_LABEL], originEventId: r.origin_event_id, author: r.author, authorCoren: r.author_coren ?? null, parentNoteId: r.parent_note_id, content: JSON.parse(r.content_json) }));
 }

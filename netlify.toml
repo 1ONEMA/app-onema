@@ -36,6 +36,13 @@
     Cross-Origin-Resource-Policy = "same-origin"
     X-Permitted-Cross-Domain-Policies = "none"
 
+# Fundo virtual institucional: carregado pela sala do Daily (outro domínio) para processar a câmera da especialista.
+[[headers]]
+  for = "/brand/*"
+  [headers.values]
+    Access-Control-Allow-Origin = "*"
+    Cache-Control = "public, max-age=86400"
+
 # Áreas privadas fora dos buscadores (o site público pode ser indexado).
 [[headers]]
   for = "/api/*"
