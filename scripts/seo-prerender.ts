@@ -1,5 +1,5 @@
 /**
- * Gera HTML estático das páginas de busca local (web/dist/<slug>/index.html) a partir do index.html do build:
+ * Gera HTML estático das páginas de busca local (web/dist/<slug>.html, servido pela Netlify em /<slug> sem redirecionar) a partir do index.html do build:
  * título, descrição, endereço canônico, Open Graph, dados estruturados e o conteúdo da página dentro do #root.
  * O Google lê o conteúdo sem depender de JavaScript; no navegador, o app assume a tela normalmente.
  * A Netlify serve arquivos existentes antes da regra de SPA (/* → /index.html).
@@ -40,7 +40,6 @@ for (const p of SEO_PAGES) {
   ].join('');
   if (!html.includes('<div id="root"></div>')) throw new Error('#root ausente no index.html');
   html = html.replace('<div id="root"></div>', `<div id="root">${body}</div>`);
-  fs.mkdirSync(path.join(dist, p.slug), { recursive: true });
-  fs.writeFileSync(path.join(dist, p.slug, 'index.html'), html);
+  fs.writeFileSync(path.join(dist, `${p.slug}.html`), html);
 }
 console.log(`seo-prerender: ${SEO_PAGES.length} páginas geradas`);
