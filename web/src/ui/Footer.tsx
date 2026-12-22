@@ -1,3 +1,4 @@
+import { SEO_PAGES } from '../pages/public/seo-pages';
 import { Link } from 'react-router-dom';
 import { openKary } from './Kary';
 import { Logo } from './Brand';
@@ -17,9 +18,12 @@ export function Footer() {
           <Link to="/">Início</Link>
           <Link to="/#sobre">Sobre nós</Link>
           <Link to="/#catalogo">Catálogo</Link>
-          <Link to="/plataforma">Tecnologia</Link>
           <Link to="/prime">ONEMA PRIME</Link>
           <Link to="/especialista">Rede ONEMA ONE</Link>
+        </nav>
+        <nav aria-label="Atendimento em São Paulo">
+          <h2>Atendimento</h2>
+          {SEO_PAGES.map((p) => <Link key={p.slug} to={`/${p.slug}`}>{p.short}</Link>)}
         </nav>
         <nav aria-label="Institucional">
           <h2>Institucional</h2>
