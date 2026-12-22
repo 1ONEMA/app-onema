@@ -570,11 +570,13 @@ export async function primeRoutes(app: FastifyInstance) {
     }
     if (scope === 'AGENDA') return { patientName, scope, available: true, timeline: await careTimeline(g.patient_id) };
     if (scope === 'DOCUMENTOS') {
-      const docs = await all<any>(`SELECT v.signed_at, v.content_json, e.label, u.name AS specialist FROM care_evolutions v JOIN care_events e ON e.id = v.event_id JOIN users u ON u.id = v.specialist_id
+      const docs = await all<any>(`SELECT v.id, v.signed_at, v.content_json, e.label, e.started_at, o.item_name, u.name AS specialist,
+          (SELECT sa.coren_number || '-' || sa.coren_uf FROM specialist_applications sa WHERE sa.user_id = v.specialist_id AND sa.status = 'APROVADA') AS coren
+        FROM care_evolutions v JOIN care_events e ON e.id = v.event_id JOIN service_orders o ON o.id = v.order_id JOIN users u ON u.id = v.specialist_id
         WHERE v.patient_id = ? AND v.status = 'ASSINADA' ORDER BY v.signed_at DESC LIMIT 100`, g.patient_id);
       // Acompanhamento (Life Score) publicado: o responsável autorizado vê o mesmo que o paciente.
       const ls = (await historyFor(g.patient_id))[0] ?? null;
-      return { patientName, scope, available: true, documents: docs.map((d) => ({ signedAt: d.signed_at, label: d.label, specialist: d.specialist, content: JSON.parse(d.content_json) })),
+      return { patientName, scope, available: true, documents: docs.map((d) => ({ id: d.id, signedAt: d.signed_at, careAt: d.started_at ?? d.signed_at, label: d.label, itemName: d.item_name, specialist: d.specialist, coren: d.coren ?? null, content: JSON.parse(d.content_json) })),
         followup: ls ? { score: ls.score, publishedAt: ls.publishedAt, specialist: ls.specialist, summary: ls.summary, plan: ls.plan } : null, followupDisclaimer: DISCLAIMER };
     }
     return {

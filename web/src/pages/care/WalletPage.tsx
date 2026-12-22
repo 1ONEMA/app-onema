@@ -13,14 +13,16 @@ import { MyFollowupCard } from '../lifescore/LifeScorePages';
 import { Panel } from '../../ui/Panel';
 import { MyDocuments } from '../carteira/CourtesyDocument';
 import '../carteira/carteira.css';
+import { ClinicalReport, REPORT_SECTIONS, TELE_REPORT_SECTIONS, recordCode } from '../../ui/ClinicalReport';
 
 const WHEN: Record<string, string> = { AGORA: 'Agora', HOJE: 'Hoje', PROXIMOS_DIAS: 'Nos próximos dias', AGENDAR: 'Data agendada' };
 
 /** Carteira Digital ONEMA — visão do titular com os registros reais da plataforma. */
-export const EVO_SECTIONS = [
-  ['relato', 'Relato'], ['sinaisVitais', 'Sinais vitais'], ['avaliacao', 'Avaliação de enfermagem'], ['procedimentos', 'Procedimentos realizados'],
-  ['orientacoes', 'Orientações'], ['plano', 'Plano e próximos passos'], ['observacoes', 'Observações'],
-] as const;
+export const EVO_SECTIONS = REPORT_SECTIONS;
+/** Serviço no cabeçalho do relatório: nome do serviço e, quando diferente, o ato. */
+export const reportService = (itemName?: string | null, label?: string | null) => [itemName, label && label !== itemName ? label : null].filter(Boolean).join(' — ');
+/** Marca d'água das visualizações do próprio titular. */
+export const walletMark = (name?: string | null) => `Carteira Digital ONEMA · Paciente ${name ?? ''}`.trim();
 
 export function WalletPage() {
   const { me } = useAuth();
@@ -90,10 +92,10 @@ export function WalletPage() {
             <li key={d.id}>
               <details className="evo">
                 <summary><strong>{d.label}</strong> <span className="small muted">· {d.itemName} · {dateTime(d.signedAt)}</span></summary>
-                <dl className="kv mt">
-                  {EVO_SECTIONS.map(([k, l]) => d.content[k] && <Fragment key={k}><dt>{l}</dt><dd>{d.content[k]}</dd></Fragment>)}
-                </dl>
-                <p className="small muted mb0">Assinado por {d.specialist}{d.coren ? ` · COREN ${d.coren}` : ''}.</p>
+                <div className="mt">
+                  <ClinicalReport patientName={me?.user?.name} recordId={recordCode(d.id)} careAt={d.careAt} service={reportService(d.itemName, d.label)}
+                    content={d.content} author={d.specialist} coren={d.coren} signedAt={d.signedAt} watermark={walletMark(me?.user?.name)} />
+                </div>
                 <ShareReport id={d.id} label={d.label} prime={data.primeActive} />
               </details>
             </li>
@@ -109,10 +111,10 @@ export function WalletPage() {
             <li key={n.id}>
               <details className="evo">
                 <summary><strong>{n.kind === 'ADENDO' ? `Adendo v${n.version}` : n.modalityLabel}</strong> <span className="small muted">· {n.protocol} · {dateTime(n.signedAt)}</span></summary>
-                <dl className="kv mt">
-                  {[...EVO_SECTIONS, ['origemDados', 'Origem dos dados'], ['limitacoes', 'Limitações da avaliação remota']].map(([k, l]) => n.content[k] && <Fragment key={k}><dt>{l}</dt><dd>{n.content[k]}</dd></Fragment>)}
-                </dl>
-                <p className="small muted mb0">Assinado por {n.author}.</p>
+                <div className="mt">
+                  <ClinicalReport patientName={me?.user?.name} recordId={n.protocol} service={`Telenfermagem — ${n.modalityLabel}`} subtitle={n.kind === 'ADENDO' ? `Adendo v${n.version}` : null}
+                    sections={TELE_REPORT_SECTIONS} content={n.content} author={n.author} coren={n.authorCoren} signedAt={n.signedAt} watermark={walletMark(me?.user?.name)} />
+                </div>
               </details>
             </li>
           ))}</ul>

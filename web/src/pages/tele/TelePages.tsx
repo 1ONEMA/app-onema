@@ -7,11 +7,12 @@ import { Link, useParams } from 'react-router-dom';
 import { useApi, useSubmit } from '../../lib/hooks';
 import { dateTime, money } from '../../lib/format';
 import { Alert, Badge, Button, Empty, ErrorState, Field, Loading, PageHeader, fieldError } from '../../ui/ui';
-import { EVO_SECTIONS } from '../care/WalletPage';
+import { walletMark } from '../care/WalletPage';
+import { ClinicalReport, TELE_REPORT_SECTIONS } from '../../ui/ClinicalReport';
 import { useDictation } from '../care/VisitPage';
 import { VideoCall } from '../../ui/VideoCall';
 
-const NOTE_SECTIONS = [...EVO_SECTIONS, ['origemDados', 'Origem dos dados'], ['limitacoes', 'Limitações da avaliação remota']] as const;
+const NOTE_SECTIONS = TELE_REPORT_SECTIONS;
 type Note = Record<string, any>;
 const EMPTY_NOTE: Note = { relato: '', sinaisVitais: '', avaliacao: '', procedimentos: '', orientacoes: '', plano: '', observacoes: '', pendencias: [], origemDados: '',
   limitacoes: 'Avaliação remota, sem exame físico presencial. Dados relatados pelo paciente/cuidador e observados por vídeo.' };
@@ -23,7 +24,7 @@ export function HomologationBanner() {
   return <div className="callout caution small" role="note"><strong>Telenfermagem em homologação.</strong> Proibido uso clínico real: use apenas contas e dados de teste. Atendimentos sem gravação.</div>;
 }
 
-function NotesView({ notes }: { notes: any[] }) {
+function NotesView({ notes, episode }: { notes: any[]; episode: any }) {
   const signed = notes.filter((n) => n.status === 'ASSINADA');
   if (!signed.length) return null;
   return (
@@ -31,8 +32,10 @@ function NotesView({ notes }: { notes: any[] }) {
       <h2>Registro do teleatendimento</h2>
       {signed.map((n) => (
         <div key={n.id} className="mt">
-          <p className="small muted">{n.kind === 'ADENDO' ? `Adendo v${n.version}` : 'Registro'} · assinado {dateTime(n.signedAt)}{n.aiSuggested ? ' · rascunho sugerido pela Kary e revisado pela enfermeira' : ''}</p>
-          <dl className="kv">{NOTE_SECTIONS.map(([k, l]) => n.content[k] && <div key={k} className="contents"><dt>{l}</dt><dd>{n.content[k]}</dd></div>)}</dl>
+          {n.aiSuggested && <p className="small muted">Rascunho sugerido pela Kary e revisado pela enfermeira.</p>}
+          <ClinicalReport patientName={episode.patientName} recordId={episode.protocol} service={`Telenfermagem — ${episode.modalityLabel}`}
+            subtitle={n.kind === 'ADENDO' ? `Adendo v${n.version}` : null} sections={NOTE_SECTIONS} content={n.content}
+            author={n.author ?? episode.professionalName ?? 'Enfermeira ONEMA'} coren={n.authorCoren} signedAt={n.signedAt} watermark={walletMark(episode.patientName)} />
         </div>
       ))}
     </section>
@@ -40,9 +43,9 @@ function NotesView({ notes }: { notes: any[] }) {
 }
 
 /** Sala do teleatendimento: acesso pessoal de 10 min conferido no servidor; a entrada da enfermeira inicia o atendimento. */
-function Room({ id, onChange }: { id: string; onChange: () => void }) {
+function Room({ id, onChange, brand = false }: { id: string; onChange: () => void; brand?: boolean }) {
   const tok = useSubmit<any>(); const join = useSubmit<any>();
-  return <VideoCall busy={tok.busy || join.busy} error={tok.error ?? join.error} onLeave={onChange} enter={async () => {
+  return <VideoCall busy={tok.busy || join.busy} error={tok.error ?? join.error} onLeave={onChange} brandBackground={brand} enter={async () => {
     const t = await tok.run('POST', `/api/tele/episodes/${id}/video-token`);
     if (!t) return null;
     const j = await join.run('POST', `/api/tele/episodes/${id}/join`, { token: t.token });
@@ -115,7 +118,7 @@ export function PatientTeleEpisodePage() {
         <section className="flow-card mt"><h2>Sala do teleatendimento</h2><Room id={e.id} onChange={reload} /></section>
       )}
 
-      <NotesView notes={e.notes} />
+      <NotesView notes={e.notes} episode={e} />
 
       {['TRIAGEM', 'OFERTADO', 'ACEITO', 'AGENDADO', 'FALHA_TECNICA'].includes(e.status) && (
         <details className="mt"><summary>Cancelar ou revogar consentimento</summary>
@@ -241,7 +244,7 @@ export function SpecialistTeleEpisodePage() {
       {['AGENDADO', 'EM_ATENDIMENTO'].includes(e.status) && (
         <section className="flow-card mt">
           <h2>Sala</h2>
-          <Room id={e.id} onChange={reload} />
+          <Room id={e.id} onChange={reload} brand />
           <div className="row mt">
             {e.status === 'EM_ATENDIMENTO' && <Button className="sm deep" busy={act.busy} onClick={() => post('end', { outcome: 'ENCERRADO' })}>Encerrar chamada</Button>}
             <button type="button" className="btn sm secondary" onClick={() => post('end', { outcome: 'FALHA_TECNICA' })}>Registrar queda de conexão</button>
@@ -287,7 +290,7 @@ export function SpecialistTeleEpisodePage() {
 
       {signed && (
         <>
-          <NotesView notes={e.notes} />
+          <NotesView notes={e.notes} episode={e} />
           {e.status === 'ASSINADO' && <Button className="deep mt" busy={act.busy} onClick={() => post('close')}>Concluir teleatendimento</Button>}
           <details className="mt"><summary>Adicionar adendo (o original é preservado)</summary>
             <Field label="Adendo"><textarea rows={3} value={addendum} maxLength={4000} onChange={(ev) => setAddendum(ev.target.value)} /></Field>
