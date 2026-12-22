@@ -17,7 +17,6 @@ export function Footer() {
           <Link to="/">Início</Link>
           <Link to="/#sobre">Sobre nós</Link>
           <Link to="/#catalogo">Catálogo</Link>
-          <Link to="/plataforma">Tecnologia</Link>
           <Link to="/prime">ONEMA PRIME</Link>
           <Link to="/especialista">Rede ONEMA ONE</Link>
         </nav>
