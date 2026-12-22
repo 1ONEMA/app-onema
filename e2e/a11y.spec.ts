@@ -15,7 +15,7 @@ async function check(page: Page, url: string) {
 }
 
 test('telas públicas', async ({ page }) => {
-  for (const u of ['/', '/solicitar', '/cuidados/curativos', '/plataforma', '/especialista', '/institucional/lgpd', '/institucional/privacidade', '/entrar', '/cadastro', '/esqueci-senha', '/verificar']) await check(page, u);
+  for (const u of ['/', '/solicitar', '/cuidados/curativos', '/curativos-domiciliares', '/consulta-de-enfermagem-online', '/plataforma', '/especialista', '/institucional/lgpd', '/institucional/privacidade', '/entrar', '/cadastro', '/esqueci-senha', '/verificar']) await check(page, u);
 });
 
 test('paciente', async ({ page }) => {

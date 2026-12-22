@@ -649,7 +649,7 @@ h3 { font-weight: 600; letter-spacing: -0.01em; }
 .site-footer { background: var(--navy); color: #fff; margin-top: 40px; padding: 48px 20px calc(110px + env(safe-area-inset-bottom)); }
 @media (min-width: 960px) { .site-footer { padding-bottom: 48px; } }
 .footer-inner { max-width: 1320px; margin: 0 auto; display: grid; gap: 30px; grid-template-columns: 1fr; }
-@media (min-width: 900px) { .footer-inner { grid-template-columns: 1.6fr 1fr 1fr 1.3fr; } }
+@media (min-width: 900px) { .footer-inner { grid-template-columns: 1.5fr 1fr 1.2fr 1fr 1.3fr; } }
 .footer-logo { display: inline-block; background: #fff; border-radius: 14px; padding: 14px 18px; }
 .footer-brand p { font-size: 12.5px; color: #DCE6FF; margin-top: 10px; }
 .site-footer h2 { color: #fff; font-size: 16px; font-weight: 700; letter-spacing: 0; margin-bottom: 12px; }
@@ -721,6 +721,7 @@ h3 { font-weight: 600; letter-spacing: -0.01em; }
 /* Saiba mais (detalhe do serviço) */
 .service-head { display: grid; grid-template-columns: 64px 1fr; gap: 18px; align-items: start; margin-bottom: 18px; }
 .service-head .display-light { font-size: clamp(28px, 4vw, 40px); }
+.service-head.single { grid-template-columns: 1fr; }
 .service-offers { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
 .service-offers > li { display: grid; gap: 6px; padding: 14px 0; border-top: 1px solid var(--line); }
 .service-offers > li:first-child { border-top: 0; padding-top: 0; }

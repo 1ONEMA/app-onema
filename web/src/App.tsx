@@ -40,6 +40,8 @@ import { InstitutionalPage } from './pages/public/InstitutionalPage';
 import { ReportSharesPage, WalletPage } from './pages/care/WalletPage';
 import { DocumentPage } from './pages/carteira/CourtesyDocument';
 import { ReportPage } from './pages/public/ReportPage';
+import { SeoLandingPage } from './pages/public/SeoLandingPage';
+import { SEO_PAGES } from './pages/public/seo-pages';
 import { MyPayoutsPage } from './pages/care/MyPayoutsPage';
 import { SpecialistReviewsPage } from './pages/care/SpecialistPanel';
 import { PopsLibraryPage } from './pages/pops/PopsPages';
@@ -137,6 +139,7 @@ export default function App() {
       <Route path="/especialista/candidatura" element={<RequireAuth><ApplicationPage /></RequireAuth>} />
       <Route path="/especialista/termo" element={<RequireAuth><PartnerTermPage /></RequireAuth>} />
       <Route path="/cuidados/:key" element={<Layout><ServicePage /></Layout>} />
+      {SEO_PAGES.map((p) => <Route key={p.slug} path={`/${p.slug}`} element={<Layout><SeoLandingPage page={p} /></Layout>} />)}
       <Route path="/solicitar" element={<Layout><CoverageGate><RequestFlow /></CoverageGate></Layout>} />
       <Route path="/solicitacoes/:id" element={<RequireAuth roles={['PACIENTE']}><RequestDetailPage /></RequireAuth>} />
       <Route path="/central" element={<RequireAuth roles={['OPERADOR_CENTRAL', 'ADMIN_PRIME', 'FINANCEIRO', 'AVALIADOR_RT', 'AUDITOR']}><CentralPage /></RequireAuth>} />
