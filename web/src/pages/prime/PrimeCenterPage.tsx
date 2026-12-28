@@ -1,6 +1,7 @@
 import { useAuth } from '../../lib/auth';
 import { AsaasNotice, openPayment } from '../../ui/AsaasPay';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { BillingAddressFields, PayerFiscalBlock, billingComplete, cpfDigitsOk, toBilling, EMPTY_BILLING, type BillingAddress } from '../../ui/BillingAddressFields';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { SUB_STATUS, date, dateTime, label, money, pct } from '../../lib/format';
@@ -23,6 +24,14 @@ export function PrimeCenterPage() {
   const [reason, setReason] = useState('');
   const [done, setDone] = useState<string | null>(null);
   const [terms, setTerms] = useState<any>(null);
+  const billing = useApi<any>(asaasMode ? '/api/prime/billing-address' : null);
+  const [address, setAddress] = useState<BillingAddress>(EMPTY_BILLING);
+  useEffect(() => { if (billing.data?.address) setAddress(toBilling(billing.data.address)); }, [billing.data]);
+  const saveAddr = useSubmit<any>();
+  async function doSaveAddress() {
+    const r = await saveAddr.run('PUT', '/api/prime/billing-address', { billingAddress: address });
+    if (r) { setDone(r.fiscalPending ? 'Endereço salvo. A nota fiscal será reemitida pela equipe ONEMA.' : 'Endereço salvo. A nota fiscal foi reenviada para emissão.'); billing.reload(); }
+  }
   if (loading && !data) return <Loading />;
   if (error) return <ErrorState error={error} onRetry={reload} />;
   const s = data.subscription;
@@ -37,8 +46,11 @@ export function PrimeCenterPage() {
   const hasConfirmed = s.charges.some((c: any) => c.status === 'CONFIRMED');
   const openRefund = data.refunds.some((r: any) => r.status === 'REFUND_PENDING');
 
+  const cpfKnown = !!billing.data?.cpfKnown;
+  const fiscalOk = !asaasMode || (!!billing.data && billingComplete(address) && (cpfKnown || cpfDigitsOk(cpf)));
   async function doPay() {
-    const r = await pay.run('POST', '/api/prime/subscriptions/current/pay', { paymentMethod: method || (asaasMode ? 'ASAAS_PIX_BOLETO' : ''), ...(cpf ? { payerCpf: cpf } : {}) }, { idempotent: true });
+    const r = await pay.run('POST', '/api/prime/subscriptions/current/pay', { paymentMethod: method || (asaasMode ? 'ASAAS_PIX_BOLETO' : ''),
+      ...(cpf && !cpfKnown ? { payerCpf: cpf } : {}), ...(asaasMode ? { billingAddress: address } : {}) }, { idempotent: true });
     if (r) { if (r.pending) openPayment(r.paymentUrl); setDone(r.paid ? 'Pagamento confirmado. Benefícios do ciclo ativos.' : r.message); reload(); }
   }
   async function doCancel() { const r = await cancel.run('POST', '/api/prime/subscriptions/current/cancel', {}, { idempotent: true }); if (r) { setDialog(null); setDone(r.text); reload(); } }
@@ -52,6 +64,15 @@ export function PrimeCenterPage() {
       </PageHeader>
       <Alert success={done} />
       {s.benefit.reason && !s.benefit.active && <div className="caution">{s.benefit.reason}</div>}
+      {billing.data?.fiscalPending && (
+        <section className="surface">
+          <h2>Complete os dados da nota fiscal</h2>
+          <p className="small">Para emitir a nota fiscal da sua mensalidade, precisamos do CEP e do endereço de quem pagou. Nenhuma nova cobrança será feita.</p>
+          <BillingAddressFields value={address} onChange={setAddress} error={saveAddr.error} />
+          <Alert error={saveAddr.error} />
+          <Button className="deep" busy={saveAddr.busy} disabled={!billingComplete(address)} onClick={doSaveAddress}>Salvar endereço</Button>
+        </section>
+      )}
       <div className="grid">
         <div className="tile"><span className="eyebrow">Mensalidade</span><span className="value">{money(s.monthlyPriceCents)}</span><span className="small muted">renovação mensal até cancelar</span></div>
         <div className="tile"><span className="eyebrow">Ciclo atual</span><span className="value" style={{ fontSize: 20 }}>{s.cycle?.startsAt ? `${date(s.cycle.startsAt)} a ${date(s.cycle.endsAt)}` : '—'}</span><span className="small muted">Ciclo {s.cycle?.no} · {label(s.cycle?.status)}</span></div>
@@ -71,14 +92,17 @@ export function PrimeCenterPage() {
           {pending && (
             <div className="mt">
               <h3>Regularizar pagamento</h3>
-              {asaasMode ? <AsaasNotice error={pay.error} cpf={cpf} setCpf={setCpf} /> : (
+              {asaasMode ? <>
+                <AsaasNotice error={pay.error} cpf={cpf} setCpf={setCpf} hideCpf />
+                {billing.data ? <PayerFiscalBlock cpfKnown={cpfKnown} cpf={cpf} setCpf={setCpf} address={address} setAddress={setAddress} error={pay.error} /> : <Loading lines={2} />}
+              </> : (
                 <select value={method} onChange={(e) => setMethod(e.target.value)} aria-label="Meio de pagamento">
                   <option value="">Selecione o meio de pagamento</option>
                   {offer.data?.paymentMethods.map((m: any) => <option key={m.id} value={m.id}>{m.label}</option>)}
                 </select>
               )}
               <Alert error={pay.error} />
-              <Button className="deep mt" busy={pay.busy} disabled={!asaasMode && !method} onClick={doPay}>{asaasMode ? 'Pagar ciclo pendente' : 'Pagar ciclo pendente (simulação)'}</Button>
+              <Button className="deep mt" busy={pay.busy} disabled={(!asaasMode && !method) || !fiscalOk} onClick={doPay}>{asaasMode ? 'Pagar ciclo pendente' : 'Pagar ciclo pendente (simulação)'}</Button>
               <p className="small muted">Regularizar a assinatura não cria um segundo uso de desconto no mesmo ciclo.</p>
             </div>
           )}

@@ -1,8 +1,10 @@
 import { DISCLAIMER, historyFor } from '../lifescore/service.ts';
 import { PUBLIC_LEGAL_CODES } from '../legal.ts';
 import { careTimeline } from '../care/timeline.ts';
-import { cancelSubscription } from '../../lib/asaas.ts';
+import { asaasEnv, cancelSubscription } from '../../lib/asaas.ts';
 import { cpfSchema } from '../../lib/cpf.ts';
+import { billingAddressOf, billingAddressSchema, saveBillingAddress, type BillingAddress } from '../../lib/billing-address.ts';
+import { requestSubjectInvoice } from '../fiscal/nfse.ts';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { config } from '../../config.ts';
@@ -30,6 +32,23 @@ const prefSchema = z.object({
   frequency: z.enum(REMINDER_FREQUENCIES).nullable().optional(),
 });
 const prefsSchema = z.object({ LEMBRETES: prefSchema, RESUMO_MENSAL: prefSchema, OFERTAS: prefSchema });
+
+/**
+ * Dados fiscais da adesão (ONEMA PRIME | Dados fiscais, 28/12/2026): a NFS-e exige CEP e endereço do tomador.
+ * Com o Asaas, a cobrança só é emitida com endereço completo; o informado na tela é gravado como endereço de cobrança.
+ */
+async function requireBillingAddress(userId: string, address?: BillingAddress) {
+  if (address) await saveBillingAddress(userId, address);
+  if (config.paymentProvider !== 'ASAAS') return;
+  if (!(await billingAddressOf(userId))) {
+    throw unprocessable('BILLING_ADDRESS_REQUIRED', 'Informe o CEP e o endereço completo de quem vai pagar. Eles são exigidos para a emissão da nota fiscal.',
+      [{ path: 'billingAddress.cep', message: 'Informe o CEP.' }]);
+  }
+}
+
+/** Notas PRIME do titular com erro de emissão (ex.: endereço ausente), reprocessadas após completar o endereço. */
+const fiscalPendingOf = (userId: string) =>
+  all<any>(`SELECT id, subject_id FROM fiscal_invoices WHERE patient_id = ? AND subject_kind = 'PRIME_PAYMENT' AND status = 'ERRO'`, userId);
 
 function textMeta(t: any) {
   return t ? { id: t.id, code: t.code, version: t.version, title: t.title, contentHash: t.content_hash, legalReview: t.legal_review, rtApprovedAt: t.rt_approved_at } : null;
@@ -199,6 +218,40 @@ export async function primeRoutes(app: FastifyInstance) {
     };
   });
 
+  // Consulta de CEP (ViaCEP) para preencher logradouro, bairro, cidade e UF; a pessoa pode corrigir à mão.
+  app.get('/api/cep/:cep', async (req) => {
+    requireUser(req);
+    const { cep } = parse(z.object({ cep: z.string().regex(/^\d{5}-?\d{3}$/, 'CEP inválido.') }), req.params);
+    let j: any = null;
+    try {
+      const r = await fetch(`https://viacep.com.br/ws/${cep.replace(/\D/g, '')}/json/`, { signal: AbortSignal.timeout(4000) });
+      j = r.ok ? await r.json() : null;
+    } catch { j = null; }
+    if (!j || j.erro) throw notFound('CEP não encontrado. Preencha o endereço manualmente.');
+    return { street: String(j.logradouro ?? ''), district: String(j.bairro ?? ''), city: String(j.localidade ?? ''), uf: String(j.uf ?? '') };
+  });
+
+  // Endereço de cobrança (dados fiscais da NFS-e): pré-preenche a tela de adesão/pagamento
+  app.get('/api/prime/billing-address', async (req) => {
+    const a = patient(req);
+    const u = await one<any>('SELECT asaas_customer_id, asaas_customer_env FROM users WHERE id = ?', a.userId);
+    return { address: await billingAddressOf(a.userId), cpfKnown: !!u?.asaas_customer_id && u.asaas_customer_env === asaasEnv(),
+      fiscalPending: (await fiscalPendingOf(a.userId)).length > 0 };
+  });
+  app.put('/api/prime/billing-address', async (req) => {
+    const a = patient(req);
+    const { billingAddress } = parse(z.object({ billingAddress: billingAddressSchema }), req.body);
+    await saveBillingAddress(a.userId, billingAddress);
+    await audit({ actorId: a.userId, action: 'BILLING_ADDRESS_UPDATED', subjectType: 'user', subjectId: a.userId, correlationId: req.correlationId });
+    // Reemite só a nota pendente (com erro): o reprocessamento confere antes no Asaas que não há nota autorizada.
+    let reprocessed = 0;
+    for (const f of await fiscalPendingOf(a.userId)) {
+      try { await requestSubjectInvoice('PRIME_PAYMENT', f.subject_id, a.userId, req.correlationId, { reprocess: true }); reprocessed++; }
+      catch (e: any) { console.warn('[prime] reprocessar NFS-e', f.id.slice(0, 8), e?.code ?? e?.message); }
+    }
+    return { saved: true, reprocessed, fiscalPending: (await fiscalPendingOf(a.userId)).length > 0 };
+  });
+
   // Minha assinatura / extrato
   app.get('/api/prime/me', async (req) => {
     const a = patient(req);
@@ -219,10 +272,12 @@ export async function primeRoutes(app: FastifyInstance) {
       privacyTextId: z.string().uuid(),
       paymentMethod: methodSchema,
       payerCpf: cpfSchema.optional(),
+      billingAddress: billingAddressSchema.optional(),
       preferences: prefsSchema,
     }), req.body);
     return await idempotent(req, reply, 'prime-subscribe', async () => {
       if (await openSubscription(a.userId)) throw conflict('ALREADY_SUBSCRIBED', 'Você já possui uma assinatura PRIME em andamento.');
+      await requireBillingAddress(a.userId, body.billingAddress);
       const t1 = await latestText('T1'), t2 = await latestText('T2');
       if (!t1 || !t2 || body.termsTextId !== t1.id || body.privacyTextId !== t2.id) {
         throw conflict('TERMS_OUTDATED', 'Os termos foram atualizados. Revise a versão vigente antes de confirmar.');
@@ -250,11 +305,12 @@ export async function primeRoutes(app: FastifyInstance) {
   // Pagamento/regularização do ciclo pendente
   app.post('/api/prime/subscriptions/current/pay', async (req, reply) => {
     const a = patient(req);
-    const { paymentMethod, payerCpf } = parse(z.object({ paymentMethod: methodSchema, payerCpf: cpfSchema.optional() }), req.body);
+    const { paymentMethod, payerCpf, billingAddress } = parse(z.object({ paymentMethod: methodSchema, payerCpf: cpfSchema.optional(), billingAddress: billingAddressSchema.optional() }), req.body);
     return await idempotent(req, reply, 'prime-pay', async () => {
       const sub = await openSubscription(a.userId);
       if (!sub) throw notFound('Nenhuma assinatura em andamento.');
       if (!['ASSINATURA_SOLICITADA', 'PAYMENT_PENDING', 'SUSPENDED'].includes(sub.status)) throw conflict('NOTHING_TO_CHARGE', 'Não há cobrança pendente.');
+      await requireBillingAddress(a.userId, billingAddress);
       const r = await chargeCycle(sub, paymentMethod, a.userId, req.correlationId, { payerCpf });
       return { status: 200, body: { paid: r.ok, ...pendingInfo(r), subscription: await subscriptionView(a.userId),
         message: r.ok ? null : 'pending' in r ? PENDING_MSG : 'Não foi possível confirmar o pagamento; nenhum benefício foi consumido. Tente novamente.' } };

@@ -143,7 +143,7 @@ describe('Asaas — ONEMA Academy e PRIME', () => {
     const c = new Client(app); await c.login(emailOf('paciente'));
     const offer = await c.get('/api/prime/offer');
     const OFF = { enabled: false, channels: { app: false, email: false, whatsapp: false } };
-    const r = await c.post('/api/prime/subscriptions', { acceptTerms: true, termsTextId: offer.body.terms.id, privacyTextId: offer.body.privacy.id, paymentMethod: 'ASAAS_CARTAO', payerCpf: CPF, preferences: { LEMBRETES: OFF, RESUMO_MENSAL: OFF, OFERTAS: OFF } }, true);
+    const r = await c.post('/api/prime/subscriptions', { acceptTerms: true, termsTextId: offer.body.terms.id, privacyTextId: offer.body.privacy.id, paymentMethod: 'ASAAS_CARTAO', payerCpf: CPF, billingAddress: { cep: '04101-000', street: 'Rua Domingos de Morais', number: '100', district: 'Vila Mariana', city: 'São Paulo', uf: 'SP' }, preferences: { LEMBRETES: OFF, RESUMO_MENSAL: OFF, OFERTAS: OFF } }, true);
     expect(r.body).toMatchObject({ paid: false, pending: true, paymentUrl: expect.stringContaining('asaas.com') });
     expect(fake.subs[0]).toMatchObject({ billingType: 'CREDIT_CARD', cycle: 'MONTHLY', value: offer.body.monthlyPriceCents / 100 });
     const first = fake.payments[0];

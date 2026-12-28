@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useApi, useSubmit } from '../../lib/hooks';
 import { dateTime, money } from '../../lib/format';
 import { Alert, Badge, Button, Empty, ErrorState, Field, Loading } from '../../ui/ui';
+import { BillingAddressFields, billingComplete, EMPTY_BILLING, type BillingAddress } from '../../ui/BillingAddressFields';
 
 type Kind = 'PAGAMENTOS' | 'REPASSES' | 'NOTAS';
 const STATUS: Record<Kind, [string, string][]> = {
@@ -24,6 +25,8 @@ export function ReconciliationPanel({ canAct, canTrigger }: { canAct: boolean; c
   const cfg = useApi<any>('/api/admin/fiscal/config');
   const act = useSubmit<any>();
   const [msg, setMsg] = useState<string | null>(null);
+  const [addrFor, setAddrFor] = useState<string | null>(null);
+  const [addr, setAddr] = useState<BillingAddress>(EMPTY_BILLING);
   async function go(url: string, body: unknown, done: string, method = 'POST') {
     setMsg(null);
     const r = await act.run(method, url, body);
@@ -110,8 +113,16 @@ export function ReconciliationPanel({ canAct, canTrigger }: { canAct: boolean; c
               <div className="row between"><strong>{r.numero ? `NFS-e nº ${r.numero}` : 'NFS-e'} · {r.tipoLabel} · {r.cat} — {r.servico}</strong><Badge tone={r.status === 'AUTORIZADA' ? '' : r.status === 'ERRO' ? 'red' : 'orange'}>{r.statusLabel}</Badge></div>
               <div className="muted">{r.tipo === 'ASSISTENCIAL' ? 'Pedido' : 'Pagamento'} {r.pedido} · {r.beneficiario} · {money(r.valorFiscalCents)} · competência {br(r.competencia)} · {r.perfilFiscal} (associação v{r.associacaoVersao}){r.idAsaas && ` · ${r.idAsaas}`}{r.erro && ` · ${r.erro}`}</div>
               {r.revisao && <div className="caution">Revisar: {r.revisao}</div>}
+              {canAct && addrFor === r.id && (
+                <form className="mt" onSubmit={(e) => { e.preventDefault(); go(`/api/admin/fiscal/invoices/${r.id}/taker-address`, { billingAddress: addr }, 'Endereço salvo e nota reprocessada.', 'PUT').then((x) => { if (x) setAddrFor(null); }); }}>
+                  <p className="small muted">Endereço de quem pagou, confirmado com o titular. Reprocessa só esta nota (confere antes no Asaas se já existe nota autorizada); nenhuma cobrança nova é gerada.</p>
+                  <BillingAddressFields value={addr} onChange={setAddr} error={act.error} />
+                  <div className="row"><Button className="sm" busy={act.busy} disabled={!billingComplete(addr)}>Salvar e reprocessar</Button><button type="button" className="btn sm secondary" onClick={() => setAddrFor(null)}>Cancelar</button></div>
+                </form>
+              )}
               {canAct && <div className="row">
                 {r.status === 'ERRO' && <Button className="sm secondary" busy={act.busy} onClick={() => go(`/api/admin/fiscal/invoices/${r.id}/reprocess`, {}, 'Reprocessamento solicitado.')}>Reprocessar</Button>}
+                {r.status === 'ERRO' && addrFor !== r.id && <Button className="sm secondary" onClick={() => { setAddrFor(r.id); setAddr(EMPTY_BILLING); }}>Informar endereço do tomador</Button>}
                 {r.revisao && <Button className="sm secondary" busy={act.busy} onClick={() => { const n = ask('Como a revisão foi tratada?'); if (n) go(`/api/admin/fiscal/invoices/${r.id}/review-done`, { note: n }, 'Revisão registrada.'); }}>Revisão concluída</Button>}
               </div>}
             </>}

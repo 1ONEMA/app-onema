@@ -11,8 +11,8 @@ export function openPayment(url: string | null | undefined) {
 }
 
 /** Aviso do pagamento real + CPF do pagador (pedido só quando o Asaas ainda não conhece o pagador). */
-export function AsaasNotice({ error, cpf, setCpf }: { error: ApiError | null; cpf: string; setCpf: (v: string) => void }) {
-  const askCpf = error?.code === 'CPF_REQUIRED' || !!fieldError(error, 'payerCpf') || cpf.length > 0;
+export function AsaasNotice({ error, cpf, setCpf, hideCpf = false }: { error: ApiError | null; cpf: string; setCpf: (v: string) => void; hideCpf?: boolean }) {
+  const askCpf = !hideCpf && (error?.code === 'CPF_REQUIRED' || !!fieldError(error, 'payerCpf') || cpf.length > 0);
   return (
     <div className="asaas-box">
       <div className="row"><span className="nav-shield" aria-hidden><IconShield size={18} /></span>

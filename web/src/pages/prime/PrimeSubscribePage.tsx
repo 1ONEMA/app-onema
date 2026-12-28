@@ -1,6 +1,7 @@
 import { useAuth } from '../../lib/auth';
 import { AsaasNotice, PendingPayment, openPayment } from '../../ui/AsaasPay';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { PayerFiscalBlock, billingComplete, cpfDigitsOk, toBilling, EMPTY_BILLING, type BillingAddress } from '../../ui/BillingAddressFields';
 import { Link, useNavigate } from 'react-router-dom';
 import { date, money, pct } from '../../lib/format';
 import { useApi, useSubmit } from '../../lib/hooks';
@@ -43,6 +44,11 @@ export function PrimeSubscribePage() {
   const asaasMode = status?.paymentProvider === 'ASAAS';
   const [prefs, setPrefs] = useState<Record<string, Pref>>({ LEMBRETES: { ...OFF, frequency: null }, RESUMO_MENSAL: OFF, OFERTAS: OFF });
   const [result, setResult] = useState<any>(null);
+  const billing = useApi<any>(asaasMode ? '/api/prime/billing-address' : null);
+  const [address, setAddress] = useState<BillingAddress>(EMPTY_BILLING);
+  useEffect(() => { if (billing.data?.address) setAddress(toBilling(billing.data.address)); }, [billing.data]);
+  const cpfKnown = !!billing.data?.cpfKnown;
+  const fiscalOk = !asaasMode || (!!billing.data && billingComplete(address) && (cpfKnown || cpfDigitsOk(cpf)));
   if (offer.loading || preview.loading || t1.loading || t2.loading) return <Loading />;
   const err = offer.error || preview.error || t1.error || t2.error;
   if (err) return <ErrorState error={err} onRetry={() => { offer.reload(); preview.reload(); t1.reload(); t2.reload(); }} />;
@@ -51,7 +57,7 @@ export function PrimeSubscribePage() {
 
   async function confirm() {
     const r = await submit.run('POST', '/api/prime/subscriptions', {
-      acceptTerms: accept, termsTextId: o.terms.id, privacyTextId: o.privacy.id, paymentMethod: method, preferences: prefs, ...(cpf ? { payerCpf: cpf } : {}),
+      acceptTerms: accept, termsTextId: o.terms.id, privacyTextId: o.privacy.id, paymentMethod: method, preferences: prefs, ...(cpf && !cpfKnown ? { payerCpf: cpf } : {}), ...(asaasMode ? { billingAddress: address } : {}),
     }, { idempotent: true });
     if (r) { if (r.pending) openPayment(r.paymentUrl); setResult(r); }
   }
@@ -93,7 +99,12 @@ export function PrimeSubscribePage() {
               </label>
             ))}
           </div>
-          {asaasMode ? <AsaasNotice error={submit.error} cpf={cpf} setCpf={setCpf} /> : <p className="small muted">Pagamentos simulados. Nenhuma cobrança real é feita neste ambiente.</p>}
+          {asaasMode ? <>
+            <AsaasNotice error={submit.error} cpf={cpf} setCpf={setCpf} hideCpf />
+            {billing.error ? <ErrorState error={billing.error} onRetry={billing.reload} /> : billing.data
+              ? <PayerFiscalBlock cpfKnown={cpfKnown} cpf={cpf} setCpf={setCpf} address={address} setAddress={setAddress} error={submit.error} />
+              : <Loading lines={3} />}
+          </> : <p className="small muted">Pagamentos simulados. Nenhuma cobrança real é feita neste ambiente.</p>}
           <h3 className="mt">Fornecedor</h3>
           {o.provider.validated ? (
             <p className="small">{o.provider.legalName} · CNPJ {o.provider.cnpj}<br />{o.provider.address}<br />Atendimento: {o.provider.supportChannel}</p>
@@ -133,10 +144,11 @@ export function PrimeSubscribePage() {
         </div>
         <Alert error={submit.error} />
         <div className="row mt">
-          <Button className="deep" busy={submit.busy} disabled={!accept || !method || !t3.loaded || (prefs.LEMBRETES.enabled && !prefs.LEMBRETES.frequency)} onClick={confirm}>Confirmar assinatura</Button>
+          <Button className="deep" busy={submit.busy} disabled={!accept || !method || !fiscalOk || !t3.loaded || (prefs.LEMBRETES.enabled && !prefs.LEMBRETES.frequency)} onClick={confirm}>Confirmar assinatura</Button>
           <Button className="ghost" onClick={() => nav('/minha-onema')}>Continuar sem PRIME</Button>
         </div>
         {(!accept || !method) && <p className="small muted mt">Para confirmar, marque o aceite obrigatório e escolha o meio de pagamento.</p>}
+        {accept && method && !fiscalOk && <p className="small muted mt">Para confirmar, preencha o CPF e o endereço completo de quem vai pagar.</p>}
       </section>
     </>
   );

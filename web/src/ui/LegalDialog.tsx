@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { useApi } from '../lib/hooks';
 import { Dialog, ErrorState, LegalText, Loading } from './ui';
 import { LgpdContent } from '../pages/public/InstitutionalPage';
@@ -31,9 +32,11 @@ export function LegalLink({ kind, children, className = 'linklike' }: { kind: Le
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>{children}</button>
-      <Dialog open={open} title={META[kind].title} onClose={() => setOpen(false)}>
-        <div className="legal-dialog">{open && <LegalBody kind={kind} />}</div>
-      </Dialog>
+      {/* Fora do rodapé (body): não herda as cores claras do fundo azul. */}
+      {open && createPortal(
+        <Dialog open title={META[kind].title} onClose={() => setOpen(false)}>
+          <div className="legal-dialog"><LegalBody kind={kind} /></div>
+        </Dialog>, document.body)}
     </>
   );
 }
