@@ -72,3 +72,16 @@ export function PayerFiscalBlock({ cpfKnown, cpf, setCpf, address, setAddress, e
   );
 }
 export const cpfDigitsOk = (v: string) => v.replace(/\D/g, '').length === 11;
+
+/** O que falta preencher (mostrado ao tocar em confirmar, em vez de deixar o botão travado sem explicação). */
+export function missingFiscal(a: BillingAddress, needCpf: boolean, cpf: string): string[] {
+  const m: string[] = [];
+  if (needCpf && !cpfDigitsOk(cpf)) m.push('CPF');
+  if (a.cep.replace(/\D/g, '').length !== 8) m.push('CEP');
+  if (a.street.trim().length < 3) m.push('endereço');
+  if (!a.noNumber && !a.number.trim()) m.push('número (ou marque "sem número")');
+  if (a.district.trim().length < 2) m.push('bairro');
+  if (a.city.trim().length < 2) m.push('cidade');
+  if (!UFS.includes(a.uf)) m.push('UF');
+  return m;
+}

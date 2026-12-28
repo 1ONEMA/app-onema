@@ -1,0 +1,27 @@
+import { test, expect } from '@playwright/test';
+import { login } from './helpers';
+test('adesão PRIME com Asaas: botão clicável, aponta o que falta e envia completo', async ({ page }) => {
+  await page.route('**/api/system/status', async (r) => { const res = await r.fetch(); const j = await res.json(); await r.fulfill({ json: { ...j, paymentProvider: 'ASAAS' } }); });
+  await page.route('**/api/prime/billing-address', (r) => r.fulfill({ json: { address: { cep: '01001-000', street: 'Rua X', number: '1', district: 'Sé', city: 'São Paulo', uf: 'SP' }, cpfKnown: false, fiscalPending: false } }));
+  await page.route('**/api/cep/*', (r) => r.fulfill({ json: { street: 'Praça da Sé', district: 'Sé', city: 'São Paulo', uf: 'SP' } }));
+  let sent: any = null;
+  await page.route('**/api/prime/subscriptions', async (r) => { if (r.request().method() === 'POST') { sent = r.request().postDataJSON(); await r.fulfill({ status: 201, json: { paid: false, pending: true, paymentUrl: null, subscription: { protocol: 'X' } } }); } else await r.continue(); });
+  await login(page, 'paciente.demo@exemplo.test');
+  await page.waitForURL(/minha-onema|inicio|prime/);
+  await page.goto('/prime/adesao'); await page.waitForLoadState('networkidle');
+  await expect(page.getByLabel('Endereço / logradouro')).toHaveValue('');
+  await page.getByRole('radio').first().check();
+  await page.locator('label.choice.mandatory input').check();
+  const btn = page.getByRole('button', { name: 'Confirmar assinatura' });
+  await expect(btn).toBeEnabled();
+  await btn.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Para confirmar' })).toContainText('CPF, CEP, endereço');
+  await page.getByLabel('CPF de quem vai pagar').fill('529.982.247-25');
+  await page.getByLabel('CEP').fill('01001000');
+  await expect(page.getByLabel('Endereço / logradouro')).toHaveValue('Praça da Sé');
+  await page.getByLabel('Número', { exact: true }).fill('100');
+  await btn.click();
+  await expect.poll(() => sent).not.toBeNull();
+  expect(sent.billingAddress).toMatchObject({ cep: '01001-000', street: 'Praça da Sé', number: '100', uf: 'SP' });
+  expect(sent.payerCpf).toBe('529.982.247-25');
+});
