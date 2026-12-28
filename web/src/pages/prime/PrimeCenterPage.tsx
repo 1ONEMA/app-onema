@@ -1,7 +1,7 @@
 import { useAuth } from '../../lib/auth';
 import { AsaasNotice, openPayment } from '../../ui/AsaasPay';
-import { useEffect, useState } from 'react';
-import { BillingAddressFields, PayerFiscalBlock, billingComplete, cpfDigitsOk, toBilling, EMPTY_BILLING, type BillingAddress } from '../../ui/BillingAddressFields';
+import { useState } from 'react';
+import { BillingAddressFields, PayerFiscalBlock, billingComplete, missingFiscal, EMPTY_BILLING, type BillingAddress } from '../../ui/BillingAddressFields';
 import { Link } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { SUB_STATUS, date, dateTime, label, money, pct } from '../../lib/format';
@@ -26,7 +26,7 @@ export function PrimeCenterPage() {
   const [terms, setTerms] = useState<any>(null);
   const billing = useApi<any>(asaasMode ? '/api/prime/billing-address' : null);
   const [address, setAddress] = useState<BillingAddress>(EMPTY_BILLING);
-  useEffect(() => { if (billing.data?.address) setAddress(toBilling(billing.data.address)); }, [billing.data]);
+  const [showMissing, setShowMissing] = useState(false);
   const saveAddr = useSubmit<any>();
   async function doSaveAddress() {
     const r = await saveAddr.run('PUT', '/api/prime/billing-address', { billingAddress: address });
@@ -47,8 +47,9 @@ export function PrimeCenterPage() {
   const openRefund = data.refunds.some((r: any) => r.status === 'REFUND_PENDING');
 
   const cpfKnown = !!billing.data?.cpfKnown;
-  const fiscalOk = !asaasMode || (!!billing.data && billingComplete(address) && (cpfKnown || cpfDigitsOk(cpf)));
+  const missing = asaasMode ? (billing.data ? missingFiscal(address, !cpfKnown, cpf) : ['dados de quem vai pagar']) : [];
   async function doPay() {
+    if (missing.length) { setShowMissing(true); return; }
     const r = await pay.run('POST', '/api/prime/subscriptions/current/pay', { paymentMethod: method || (asaasMode ? 'ASAAS_PIX_BOLETO' : ''),
       ...(cpf && !cpfKnown ? { payerCpf: cpf } : {}), ...(asaasMode ? { billingAddress: address } : {}) }, { idempotent: true });
     if (r) { if (r.pending) openPayment(r.paymentUrl); setDone(r.paid ? 'Pagamento confirmado. Benefícios do ciclo ativos.' : r.message); reload(); }
@@ -102,7 +103,8 @@ export function PrimeCenterPage() {
                 </select>
               )}
               <Alert error={pay.error} />
-              <Button className="deep mt" busy={pay.busy} disabled={(!asaasMode && !method) || !fiscalOk} onClick={doPay}>{asaasMode ? 'Pagar ciclo pendente' : 'Pagar ciclo pendente (simulação)'}</Button>
+              <Button className="deep mt" busy={pay.busy} disabled={!asaasMode && !method} onClick={doPay}>{asaasMode ? 'Pagar ciclo pendente' : 'Pagar ciclo pendente (simulação)'}</Button>
+              {showMissing && missing.length > 0 && <p className="small err" role="alert">Para pagar, preencha em "Dados de quem vai pagar": {missing.join(', ')}.</p>}
               <p className="small muted">Regularizar a assinatura não cria um segundo uso de desconto no mesmo ciclo.</p>
             </div>
           )}

@@ -1,7 +1,7 @@
 import { useAuth } from '../../lib/auth';
 import { AsaasNotice, PendingPayment, openPayment } from '../../ui/AsaasPay';
-import { useEffect, useState } from 'react';
-import { PayerFiscalBlock, billingComplete, cpfDigitsOk, toBilling, EMPTY_BILLING, type BillingAddress } from '../../ui/BillingAddressFields';
+import { useState } from 'react';
+import { PayerFiscalBlock, missingFiscal, EMPTY_BILLING, type BillingAddress } from '../../ui/BillingAddressFields';
 import { Link, useNavigate } from 'react-router-dom';
 import { date, money, pct } from '../../lib/format';
 import { useApi, useSubmit } from '../../lib/hooks';
@@ -46,9 +46,9 @@ export function PrimeSubscribePage() {
   const [result, setResult] = useState<any>(null);
   const billing = useApi<any>(asaasMode ? '/api/prime/billing-address' : null);
   const [address, setAddress] = useState<BillingAddress>(EMPTY_BILLING);
-  useEffect(() => { if (billing.data?.address) setAddress(toBilling(billing.data.address)); }, [billing.data]);
   const cpfKnown = !!billing.data?.cpfKnown;
-  const fiscalOk = !asaasMode || (!!billing.data && billingComplete(address) && (cpfKnown || cpfDigitsOk(cpf)));
+  const missing = asaasMode ? (billing.data ? missingFiscal(address, !cpfKnown, cpf) : ['dados de quem vai pagar']) : [];
+  const [showMissing, setShowMissing] = useState(false);
   if (offer.loading || preview.loading || t1.loading || t2.loading) return <Loading />;
   const err = offer.error || preview.error || t1.error || t2.error;
   if (err) return <ErrorState error={err} onRetry={() => { offer.reload(); preview.reload(); t1.reload(); t2.reload(); }} />;
@@ -56,6 +56,7 @@ export function PrimeSubscribePage() {
   const setPref = (k: string, p: Pref) => setPrefs({ ...prefs, [k]: p });
 
   async function confirm() {
+    if (missing.length) { setShowMissing(true); return; }
     const r = await submit.run('POST', '/api/prime/subscriptions', {
       acceptTerms: accept, termsTextId: o.terms.id, privacyTextId: o.privacy.id, paymentMethod: method, preferences: prefs, ...(cpf && !cpfKnown ? { payerCpf: cpf } : {}), ...(asaasMode ? { billingAddress: address } : {}),
     }, { idempotent: true });
@@ -144,11 +145,11 @@ export function PrimeSubscribePage() {
         </div>
         <Alert error={submit.error} />
         <div className="row mt">
-          <Button className="deep" busy={submit.busy} disabled={!accept || !method || !fiscalOk || !t3.loaded || (prefs.LEMBRETES.enabled && !prefs.LEMBRETES.frequency)} onClick={confirm}>Confirmar assinatura</Button>
+          <Button className="deep" busy={submit.busy} disabled={!accept || !method || !t3.loaded || (prefs.LEMBRETES.enabled && !prefs.LEMBRETES.frequency)} onClick={confirm}>Confirmar assinatura</Button>
           <Button className="ghost" onClick={() => nav('/minha-onema')}>Continuar sem PRIME</Button>
         </div>
         {(!accept || !method) && <p className="small muted mt">Para confirmar, marque o aceite obrigatório e escolha o meio de pagamento.</p>}
-        {accept && method && !fiscalOk && <p className="small muted mt">Para confirmar, preencha o CPF e o endereço completo de quem vai pagar.</p>}
+        {showMissing && missing.length > 0 && <p className="small err mt" role="alert">Para confirmar, preencha em "Dados de quem vai pagar": {missing.join(', ')}.</p>}
       </section>
     </>
   );
