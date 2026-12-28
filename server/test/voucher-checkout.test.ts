@@ -257,7 +257,7 @@ describe('Piloto com chave de produção', () => {
     // PRIME e Academy também passam pelo mesmo bloqueio (ensureCustomer)
     const offer = await c.get('/api/prime/offer');
     const OFF = { enabled: false, channels: { app: false, email: false, whatsapp: false } };
-    const sub = await c.post('/api/prime/subscriptions', { acceptTerms: true, termsTextId: offer.body.terms.id, privacyTextId: offer.body.privacy.id, paymentMethod: 'ASAAS_CARTAO', payerCpf: CPF, preferences: { LEMBRETES: OFF, RESUMO_MENSAL: OFF, OFERTAS: OFF } }, true);
+    const sub = await c.post('/api/prime/subscriptions', { acceptTerms: true, termsTextId: offer.body.terms.id, privacyTextId: offer.body.privacy.id, paymentMethod: 'ASAAS_CARTAO', payerCpf: CPF, billingAddress: { cep: '04101-000', street: 'Rua Domingos de Morais', number: '100', district: 'Vila Mariana', city: 'São Paulo', uf: 'SP' }, preferences: { LEMBRETES: OFF, RESUMO_MENSAL: OFF, OFERTAS: OFF } }, true);
     expect(sub.body.error?.code).toBe('PAYMENT_PILOT_ONLY');
     expect(fake.calls).toHaveLength(0);
     // somente RT/CEO inclui no piloto

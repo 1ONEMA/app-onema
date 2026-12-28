@@ -2258,4 +2258,8 @@ CREATE INDEX ix_payout_receipts_specialist ON payout_receipts(specialist_id);
 ALTER TABLE vouchers ADD COLUMN no_payout INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE service_orders ADD COLUMN no_payout INTEGER NOT NULL DEFAULT 0;
 ` },
+  { name: '043_billing_address', sql: `
+-- Endereço de cobrança do pagador (CEP + endereço exigidos pela prefeitura na NFS-e). Selado como os demais endereços.
+ALTER TABLE users ADD COLUMN billing_address_sealed TEXT;
+` },
 ];

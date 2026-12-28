@@ -649,7 +649,10 @@ h3 { font-weight: 600; letter-spacing: -0.01em; }
 .site-footer { background: var(--navy); color: #fff; margin-top: 40px; padding: 48px 20px calc(110px + env(safe-area-inset-bottom)); }
 @media (min-width: 960px) { .site-footer { padding-bottom: 48px; } }
 .footer-inner { max-width: 1320px; margin: 0 auto; display: grid; gap: 30px; grid-template-columns: 1fr; }
-@media (min-width: 900px) { .footer-inner { grid-template-columns: 1.5fr 1fr 1.2fr 1fr 1.3fr; } }
+@media (min-width: 900px) { .footer-inner { grid-template-columns: 1fr 1.2fr 1fr 1.3fr; } }
+@media (min-width: 1024px) { .footer-inner { grid-template-columns: 1.5fr 1fr 1.2fr 1fr 1.3fr; } }
+.footer-brand { display: none; }
+@media (min-width: 1024px) { .footer-brand { display: block; } }
 .footer-logo { display: inline-block; background: #fff; border-radius: 14px; padding: 14px 18px; }
 .footer-brand p { font-size: 12.5px; color: #DCE6FF; margin-top: 10px; }
 .site-footer h2 { color: #fff; font-size: 16px; font-weight: 700; letter-spacing: 0; margin-bottom: 12px; }
@@ -802,7 +805,9 @@ h3 { font-weight: 600; letter-spacing: -0.01em; }
 .ls-score.sm { font-size: 28px; }
 
 /* Documentos legais em janela flutuante, letra menor */
-.legal-dialog { max-height: 70vh; overflow-y: auto; font-size: 13px; line-height: 1.5; }
+.dialog { color: var(--ink); }
+.legal-dialog { max-height: 70vh; overflow-y: auto; font-size: 13px; line-height: 1.5; color: var(--ink); }
+.legal-dialog h2, .legal-dialog h3, .legal-dialog li, .legal-dialog p, .legal-dialog td, .legal-dialog th { color: var(--ink); opacity: 1; }
 .legal-dialog h2, .legal-dialog h3 { font-size: 14px; margin: 12px 0 4px; }
 .legal-dialog table { font-size: 12px; }
 .legal-dialog .inst-body { padding: 0; }
@@ -871,6 +876,8 @@ h3 { font-weight: 600; letter-spacing: -0.01em; }
 .ls-legend ul { margin: 4px 0 0; padding-left: 18px; }
 .linklike.strong { font-weight: 700; text-decoration: underline; }
 .address-grid { border: 0; padding: 0; margin: 12px 0; }
+.payer-fiscal { border: 0; padding: 0; margin: 14px 0 0; }
+.payer-fiscal legend { padding: 0; margin-bottom: 4px; }
 
 /* Ajustes RT 20/11/2026: agendamento, encerramento e tarefas concluídas */
 .schedule-box { margin-bottom: 12px; border: 1px solid var(--line, #d8e0ec); border-radius: 12px; padding: 12px; background: var(--surface-2, #f6f9fc); }

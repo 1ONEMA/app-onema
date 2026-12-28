@@ -6,6 +6,7 @@
 import { config } from '../config.ts';
 import { AppError, unprocessable } from './errors.ts';
 import { one, run } from '../db/db.ts';
+import { asaasAddressFields } from './billing-address.ts';
 
 export const asaasBaseUrl = () =>
   config.asaasApiKey.startsWith('$aact_hmlg_') ? 'https://api-sandbox.asaas.com/v3' : 'https://api.asaas.com/v3';
@@ -51,15 +52,22 @@ const reais = (cents: number) => Math.round(cents) / 100;
  * Cliente Asaas do usuário. O CPF é repassado ao Asaas uma única vez, na primeira cobrança,
  * e não é guardado pela ONEMA (minimização, LGPD): guardamos só o id do cliente no Asaas.
  */
-export async function ensureCustomer(userId: string, cpf?: string | null): Promise<string> {
+export async function ensureCustomer(userId: string, cpf?: string | null, address?: any | null): Promise<string> {
   await assertRealChargeAllowed(userId);
   const u = (await one<any>('SELECT id, name, email, asaas_customer_id, asaas_customer_env FROM users WHERE id = ?', userId))!;
+  const addr = address ? asaasAddressFields(address) : {};
   // O id do cliente só vale no ambiente em que foi criado (sandbox × produção).
-  if (u.asaas_customer_id && u.asaas_customer_env === asaasEnv()) return u.asaas_customer_id;
+  if (u.asaas_customer_id && u.asaas_customer_env === asaasEnv()) {
+    // Endereço do tomador (NFS-e): atualiza o cliente existente antes da cobrança.
+    if (address) await asaas<any>('POST', `/customers/${encodeURIComponent(u.asaas_customer_id)}`, addr);
+    return u.asaas_customer_id;
+  }
   if (!cpf) throw unprocessable('CPF_REQUIRED', 'Informe o CPF de quem vai pagar. Ele é exigido pelo serviço de pagamento para emitir a cobrança.');
   const found = await asaas<any>('GET', `/customers?cpfCnpj=${cpf}&externalReference=${encodeURIComponent(userId)}`);
-  const c = found?.data?.[0] ?? await asaas<any>('POST', '/customers', {
-    name: u.name, cpfCnpj: cpf, email: u.email, externalReference: userId, notificationDisabled: false,
+  let c = found?.data?.[0];
+  if (c && address) await asaas<any>('POST', `/customers/${encodeURIComponent(String(c.id))}`, addr);
+  c ??= await asaas<any>('POST', '/customers', {
+    name: u.name, cpfCnpj: cpf, email: u.email, externalReference: userId, notificationDisabled: false, ...addr,
   });
   await run('UPDATE users SET asaas_customer_id = ?, asaas_customer_env = ? WHERE id = ?', c.id, asaasEnv(), userId);
   return c.id;

@@ -5,6 +5,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
+import { billingAddressSchema, saveBillingAddress } from '../../lib/billing-address.ts';
 import { config } from '../../config.ts';
 import { all, one, run } from '../../db/db.ts';
 import { audit } from '../../lib/audit.ts';
@@ -210,6 +211,19 @@ export async function fiscalRoutes(app: FastifyInstance) {
     const f = await one<any>('SELECT subject_kind, subject_id, status FROM fiscal_invoices WHERE id = ?', id);
     if (!f) throw notFound('Nota não encontrada.');
     if (f.status !== 'ERRO') throw conflict('NFSE_NOT_RETRIABLE', 'Somente nota com erro pode ser reprocessada.');
+    const r = await requestSubjectInvoice(f.subject_kind, f.subject_id, a.userId, req.correlationId, { reprocess: true });
+    return { status: r.invoice?.status };
+  });
+  // Endereço do tomador informado pela Central (ex.: dados confirmados com o assinante) e reprocessamento da nota com erro.
+  app.put('/api/admin/fiscal/invoices/:id/taker-address', async (req) => {
+    const a = requireRoles(req, [...ACT]);
+    const { id } = parse(idParam, req.params);
+    const { billingAddress } = parse(z.object({ billingAddress: billingAddressSchema }), req.body);
+    const f = await one<any>('SELECT subject_kind, subject_id, status, patient_id FROM fiscal_invoices WHERE id = ?', id);
+    if (!f) throw notFound('Nota não encontrada.');
+    if (f.status !== 'ERRO') throw conflict('NFSE_NOT_RETRIABLE', 'Somente nota com erro pode ser reprocessada.');
+    await saveBillingAddress(f.patient_id, billingAddress);
+    await audit({ actorId: a.userId, action: 'BILLING_ADDRESS_UPDATED', subjectType: 'fiscal_invoice', subjectId: id, correlationId: req.correlationId, meta: { by: 'CENTRAL' } });
     const r = await requestSubjectInvoice(f.subject_kind, f.subject_id, a.userId, req.correlationId, { reprocess: true });
     return { status: r.invoice?.status };
   });

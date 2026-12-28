@@ -1,6 +1,5 @@
 import { SEO_PAGES } from '../pages/public/seo-pages';
 import { Link } from 'react-router-dom';
-import { openKary } from './Kary';
 import { Logo } from './Brand';
 import { LegalLink } from './LegalDialog';
 
@@ -30,7 +29,6 @@ export function Footer() {
           <LegalLink kind="privacidade" className="linklike-light footer-link">Política de Privacidade</LegalLink>
           <LegalLink kind="termos" className="linklike-light footer-link">Termos de Uso</LegalLink>
           <LegalLink kind="lgpd" className="linklike-light footer-link">LGPD</LegalLink>
-          <Link to="/plataforma#aplicativo">Aplicativo ONEMA</Link>
         </nav>
         <div>
           <h2>Fale com a ONEMA</h2>
@@ -38,10 +36,10 @@ export function Footer() {
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3.5 6.5l8.5 6 8.5-6" /></svg>
             atendimento@onemasaude.com.br
           </a>
-          <button type="button" className="footer-contact linklike-light" onClick={openKary}>
+          <a href="https://wa.me/5511975540108" target="_blank" rel="noopener noreferrer" className="footer-contact">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><path d="M4 5h16v11H9l-5 4z" /></svg>
             Enviar mensagem
-          </button>
+          </a>
           <p>São Paulo — SP</p>
           <p>© {new Date().getFullYear()} ONEMA SAÚDE. Todos os direitos reservados.</p>
         </div>

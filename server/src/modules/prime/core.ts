@@ -8,6 +8,7 @@
  * Todos os parâmetros são versionados em prime_parameters (alteração com RBAC e log).
  */
 import { asaas, createSubscription, ensureCustomer } from '../../lib/asaas.ts';
+import { billingAddressOf } from '../../lib/billing-address.ts';
 import { config } from '../../config.ts';
 import { all, one, run } from '../../db/db.ts';
 import { audit } from '../../lib/audit.ts';
@@ -196,7 +197,7 @@ async function chargeCycleAsaas(sub: any, cycle: any, params: any, method: strin
   let payment: { id: string; invoiceUrl: string } | null = null;
   if (!sub.provider_ref) {
     if (!(method in ASAAS_METHODS)) throw unprocessable('INVALID_PAYMENT_METHOD', 'Escolha cartão de crédito (renovação automática) ou Pix/boleto.');
-    const customer = await ensureCustomer(sub.patient_id, payerCpf);
+    const customer = await ensureCustomer(sub.patient_id, payerCpf, await billingAddressOf(sub.patient_id));
     const r = await createSubscription({
       customer, valueCents: params.monthly_price_cents, billingType: method === 'ASAAS_CARTAO' ? 'CREDIT_CARD' : 'UNDEFINED',
       description: `ONEMA PRIME · assinatura mensal (protocolo ${sub.protocol})`, externalReference: `prime:${sub.id}`,
@@ -204,7 +205,9 @@ async function chargeCycleAsaas(sub: any, cycle: any, params: any, method: strin
     await run('UPDATE subscriptions SET provider_ref = ?, payment_method = ?, updated_at = ? WHERE id = ?', r.id, method, now, sub.id);
     payment = r.firstPayment;
   } else if (actorId) {
-    // Regularização pelo titular: usa a cobrança em aberto que o Asaas já gerou para a assinatura.
+    // Regularização pelo titular: atualiza o endereço do tomador no Asaas e usa a cobrança em aberto já gerada.
+    const addr = await billingAddressOf(sub.patient_id);
+    if (addr) await ensureCustomer(sub.patient_id, payerCpf, addr).catch((e: any) => console.warn('[prime] endereço do cliente', e?.code ?? e?.message));
     const list = await asaas<any>('GET', `/subscriptions/${encodeURIComponent(sub.provider_ref)}/payments`);
     const due = (list?.data ?? []).find((p: any) => ['PENDING', 'OVERDUE'].includes(p.status));
     if (due) payment = { id: String(due.id), invoiceUrl: String(due.invoiceUrl ?? '') };
