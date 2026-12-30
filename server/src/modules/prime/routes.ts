@@ -12,7 +12,8 @@ import { emailConfigured, layout, sendEmail } from '../../lib/email.ts';
 import { all, one, run, tx } from '../../db/db.ts';
 import { audit } from '../../lib/audit.ts';
 import { idempotent, parse, requireRoles, requireUser } from '../../lib/context.ts';
-import { badRequest, conflict, forbidden, notFound, unprocessable } from '../../lib/errors.ts';
+import { AppError, badRequest, conflict, forbidden, notFound, unprocessable } from '../../lib/errors.ts';
+import { rateLimit } from '../../lib/security.ts';
 import { addDays, addMonths, brl, nowIso, protocol, sha256, uid } from '../../lib/util.ts';
 import {
   ASAAS_METHODS, PAYMENT_METHOD_KEYS, SANDBOX_METHODS, primeRuleText, benefitState, chargeCycle, currentParams, cycleById, cycleUsage, fmtDate, fmtDateTime, latestSubscription,
@@ -157,8 +158,8 @@ const pendingInfo = (r: any) => ('pending' in r ? { pending: true, paymentUrl: r
 
 export async function primeRoutes(app: FastifyInstance) {
   // Oferta e textos integrais (T1, T2, T3)
-  app.get('/api/prime/offer', async (req) => {
-    patient(req);
+  // Pública (Ajustes MVP v1.1): a apresentação do PRIME, preço, regras e termos podem ser lidos antes do cadastro.
+  app.get('/api/prime/offer', async () => {
     const p = await currentParams();
     return {
       monthlyPriceCents: p.monthly_price_cents, discountBps: p.discount_bps, discountCapCents: p.discount_cap_cents,
@@ -220,14 +221,16 @@ export async function primeRoutes(app: FastifyInstance) {
 
   // Consulta de CEP (ViaCEP) para preencher logradouro, bairro, cidade e UF; a pessoa pode corrigir à mão.
   app.get('/api/cep/:cep', async (req) => {
-    requireUser(req);
+    if (!await rateLimit(`cep:${req.ip}`, 60, 60_000)) throw new AppError(429, 'RATE_LIMIT', 'Muitas consultas seguidas. Aguarde um instante.');
     const { cep } = parse(z.object({ cep: z.string().regex(/^\d{5}-?\d{3}$/, 'CEP inválido.') }), req.params);
     let j: any = null;
     try {
       const r = await fetch(`https://viacep.com.br/ws/${cep.replace(/\D/g, '')}/json/`, { signal: AbortSignal.timeout(4000) });
-      j = r.ok ? await r.json() : null;
+      j = r.ok ? await r.json() : r.status === 400 ? { erro: true } : null;
     } catch { j = null; }
-    if (!j || j.erro) throw notFound('CEP não encontrado. Preencha o endereço manualmente.');
+    // Consulta indisponível ≠ CEP inexistente: a tela usa a regra local de área e não afirma que o CEP não existe.
+    if (!j) throw new AppError(503, 'CEP_LOOKUP_UNAVAILABLE', 'Consulta de CEP indisponível agora. Preencha o endereço manualmente.');
+    if (j.erro) throw notFound('CEP não encontrado. Preencha o endereço manualmente.');
     return { street: String(j.logradouro ?? ''), district: String(j.bairro ?? ''), city: String(j.localidade ?? ''), uf: String(j.uf ?? '') };
   });
 

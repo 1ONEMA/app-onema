@@ -47,6 +47,7 @@ import { SpecialistReviewsPage } from './pages/care/SpecialistPanel';
 import { PopsLibraryPage } from './pages/pops/PopsPages';
 import { MyFollowupPage, SpecialistLifeScorePage } from './pages/lifescore/LifeScorePages';
 import { CoverageGate } from './ui/CoverageGate';
+import { OfflineBanner } from './ui/OfflineBanner';
 import { WellbeingPage } from './pages/public/WellbeingPage';
 import { PatientHome } from './pages/care/PatientHome';
 import { MyVisitsPage, SpecialistAgendaPage, SpecialistDashboardPage, SpecialistHome } from './pages/care/SpecialistScreens';
@@ -120,6 +121,7 @@ export default function App() {
   return (
     <>
     <Splash />
+    <OfflineBanner />
     <OfferCall />
     <Routes>
       <Route path="/" element={<Layout><HomeSwitch /></Layout>} />
@@ -156,7 +158,7 @@ export default function App() {
       <Route path="/conta" element={<RequireAuth><AccountPage /></RequireAuth>} />
 
       <Route path="/minha-onema" element={<RequireAuth roles={['PACIENTE']}><HubPage /></RequireAuth>} />
-      <Route path="/prime" element={<RequireAuth roles={['PACIENTE']}><PrimeOfferPage /></RequireAuth>} />
+      <Route path="/prime" element={<Layout><PrimeOfferPage /></Layout>} />
       <Route path="/prime/adesao" element={<RequireAuth roles={['PACIENTE']}><PrimeSubscribePage /></RequireAuth>} />
       <Route path="/prime/assinatura" element={<RequireAuth roles={['PACIENTE']}><PrimeCenterPage /></RequireAuth>} />
       <Route path="/prime/preferencias" element={<RequireAuth roles={['PACIENTE']}><PreferencesPage /></RequireAuth>} />

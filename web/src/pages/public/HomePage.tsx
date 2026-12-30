@@ -83,16 +83,17 @@ export function HomePage() {
       <section className="hero-big">
         <HeroPattern />
         <div className="kicker">Atendimento domiciliar em São Paulo</div>
-        <h1>Enfermagem especializada.<br />Cuidado onde você está.</h1>
+        <h1>Enfermagem especializada, no conforto da sua casa.</h1>
         <p>Atendimento domiciliar com profissionais habilitados, acompanhamento assistencial e uma experiência digital pensada para sua tranquilidade.</p>
         <div className="row">
           <Link to="/solicitar" className="btn green lg">Solicitar atendimento <IconArrowRight size={20} /></Link>
           {area && <Link to={area.to} className="btn ghost-light lg">{area.label}</Link>}
         </div>
+        <p className="hero-support">Consulte o valor antes de contratar. Sem compromisso.</p>
         <div className="hero-icons" aria-hidden><IconNurse size={56} /><IconHospital size={56} /></div>
       </section>
 
-      <DailyVerse />
+      <p className="trust-strip"><IconShield size={18} /> COREN validado · Atendimento em toda a cidade de São Paulo</p>
 
       <section className="section" id="catalogo">
         <div className="section-head">
@@ -103,7 +104,7 @@ export function HomePage() {
           </div>
           <button className="link-teal" onClick={openKary}>Precisa de orientação? →</button>
         </div>
-        <div className="note-bar">Receba seu orçamento após informar a necessidade de cuidado e os materiais. Você consulta o valor completo antes do pagamento.</div>
+        <div className="note-bar">Escolha o cuidado e veja o valor estimado antes de criar sua conta. Sem compromisso.</div>
         <div className="catalog-grid">
           {(data?.needs ?? []).map((n: any) => (
             <article key={n.key} className="catalog-card">
@@ -123,6 +124,21 @@ export function HomePage() {
           <p>Medicamentos, equipamentos, materiais especiais, exames, consultas médicas e atendimentos adicionais não estão incluídos, salvo quando descritos expressamente na contratação.</p>
           <p>A ONEMA SAÚDE não substitui serviços de urgência e emergência. Em situações de emergência, ligue <a href="tel:192">SAMU 192</a> ou procure o serviço de emergência de sua região.</p>
         </div>
+      </section>
+
+      <section className="section center" id="como-funciona">
+        <div className="eyebrow-teal">Como funciona</div>
+        <h2 className="display-light">Uma jornada simples. Um cuidado coordenado.</h2>
+        <ol className="journey">
+          {[
+            [<IconChat size={32} />, 'Você solicita', 'Paciente ou responsável informa a necessidade.'],
+            [<IconDoc size={32} />, 'A ONEMA organiza', 'A demanda é estruturada e direcionada.'],
+            [<IconNurse size={32} />, 'O especialista cuida', 'O cuidado acontece de forma segura.'],
+            [<IconWallet size={32} />, 'A jornada continua', 'Plano de cuidado e próximos passos organizados.'],
+          ].map(([icon, title, text]) => (
+            <li key={title as string}><span className="tile-icon lg">{icon}</span><h3>{title}</h3><p>{text}</p></li>
+          ))}
+        </ol>
       </section>
 
       <section className="section wallet-band">
@@ -177,19 +193,33 @@ export function HomePage() {
         </div>
       </section>
 
-      <section className="section center" id="como-funciona">
-        <div className="eyebrow-teal">Como funciona</div>
-        <h2 className="display-light">Uma jornada simples. Um cuidado coordenado.</h2>
-        <ol className="journey">
-          {[
-            [<IconChat size={32} />, 'Você solicita', 'Paciente ou responsável informa a necessidade.'],
-            [<IconDoc size={32} />, 'A ONEMA organiza', 'A demanda é estruturada e direcionada.'],
-            [<IconNurse size={32} />, 'O especialista cuida', 'O cuidado acontece de forma segura.'],
-            [<IconWallet size={32} />, 'A jornada continua', 'Plano de cuidado e próximos passos organizados.'],
-          ].map(([icon, title, text]) => (
-            <li key={title as string}><span className="tile-icon lg">{icon}</span><h3>{title}</h3><p>{text}</p></li>
-          ))}
-        </ol>
+      <section className="prime-band" id="prime">
+        <div className="prime-copy">
+          <div className="row prime-brand"><AppIcon size={60} /><span className="eyebrow-teal light">Benefícios e conveniência</span></div>
+          <h2>ONEMA <span className="teal">PRIME</span></h2>
+          <p className="prime-lead">Mais facilidade para organizar sua rotina e acessar vantagens em serviços elegíveis da ONEMA SAÚDE.</p>
+          <p className="small">Uma assinatura opcional de relacionamento, com agenda, lembretes, ofertas e uma visão clara dos seus benefícios.</p>
+          {prime && <p className="small"><strong>{prime.rule}</strong></p>}
+          {prime && <p className="prime-price"><strong>{money(prime.monthlyPriceCents)}</strong> por mês</p>}
+          <p className="small">Renovação automática somente mediante contratação expressa.</p>
+          <Link to="/prime" className="btn white lg">Conhecer a ONEMA PRIME <IconArrowRight size={18} /></Link>
+        </div>
+        <figure className="prime-photo">
+          <img src="/img/recepcao-onema.jpg" alt="Recepção ONEMA SAÚDE" />
+          <figcaption>ONEMA SAÚDE</figcaption>
+        </figure>
+      </section>
+      <DailyVerse />
+
+
+      <section className="section" id="sobre">
+        <div className="eyebrow-teal">Sobre nós</div>
+        <h2 className="display-light">Cuidado além do atendimento pontual.</h2>
+        <p className="lead wide">A ONEMA SAÚDE nasceu para tornar o cuidado fora do hospital mais organizado, seguro e contínuo. Combinamos enfermagem especializada, coordenação assistencial e tecnologia para conectar cada necessidade à próxima ação adequada.</p>
+        <p className="lead wide">Nosso foco não termina na visita. A ONEMA estrutura a jornada, acompanha necessidades, registra evolução e ajuda paciente e família a compreenderem os próximos passos.</p>
+        <div className="pill-cards">
+          <span><IconHeart size={20} />Cuidado</span><span><IconChat size={20} />Coordenação</span><span><IconDoc size={20} />Tecnologia</span><span><IconCalendar size={20} />Continuidade</span>
+        </div>
       </section>
 
       <section className="section security-band" id="seguranca">
@@ -219,32 +249,6 @@ export function HomePage() {
         </ol>
       </section>
 
-      <section className="section" id="sobre">
-        <div className="eyebrow-teal">Sobre nós</div>
-        <h2 className="display-light">Cuidado além do atendimento pontual.</h2>
-        <p className="lead wide">A ONEMA SAÚDE nasceu para tornar o cuidado fora do hospital mais organizado, seguro e contínuo. Combinamos enfermagem especializada, coordenação assistencial e tecnologia para conectar cada necessidade à próxima ação adequada.</p>
-        <p className="lead wide">Nosso foco não termina na visita. A ONEMA estrutura a jornada, acompanha necessidades, registra evolução e ajuda paciente e família a compreenderem os próximos passos.</p>
-        <div className="pill-cards">
-          <span><IconHeart size={20} />Cuidado</span><span><IconChat size={20} />Coordenação</span><span><IconDoc size={20} />Tecnologia</span><span><IconCalendar size={20} />Continuidade</span>
-        </div>
-      </section>
-
-      <section className="prime-band" id="prime">
-        <div className="prime-copy">
-          <div className="row prime-brand"><AppIcon size={60} /><span className="eyebrow-teal light">Benefícios e conveniência</span></div>
-          <h2>ONEMA <span className="teal">PRIME</span></h2>
-          <p className="prime-lead">Mais facilidade para organizar sua rotina e acessar vantagens em serviços elegíveis da ONEMA SAÚDE.</p>
-          <p className="small">Uma assinatura opcional de relacionamento, com agenda, lembretes, ofertas e uma visão clara dos seus benefícios.</p>
-          {prime && <p className="small"><strong>{prime.rule}</strong></p>}
-          {prime && <p className="prime-price"><strong>{money(prime.monthlyPriceCents)}</strong> por mês</p>}
-          <p className="small">Renovação automática somente mediante contratação expressa.</p>
-          <Link to="/prime" className="btn white lg">Conhecer a ONEMA PRIME <IconArrowRight size={18} /></Link>
-        </div>
-        <figure className="prime-photo">
-          <img src="/img/recepcao-onema.jpg" alt="Recepção ONEMA SAÚDE" />
-          <figcaption>ONEMA SAÚDE</figcaption>
-        </figure>
-      </section>
     </div>
   );
 }

@@ -42,7 +42,7 @@ export function SeoLandingPage({ page }: { page: SeoPage }) {
       ))}
       <section className="flow-card mt">
         <h2>Solicite pelo site ou aplicativo</h2>
-        <p>Entre ou crie sua conta e conte a necessidade. O orçamento completo aparece antes de qualquer pagamento.</p>
+        <p>Consulte o valor antes de contratar. Sem compromisso: você só cria sua conta se decidir continuar.</p>
         <div className="row">
           <Link to={`/solicitar?necessidade=${page.need}`} className="btn green lg">Solicitar cuidado <IconArrowRight size={18} /></Link>
           {page.catalog && <Link to={`/cuidados/${page.catalog}`} className="btn outline lg">Ver serviços e orientações</Link>}

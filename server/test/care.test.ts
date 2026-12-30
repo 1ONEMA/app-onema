@@ -241,9 +241,13 @@ describe('P06 — Pedido falhou / estorno', () => {
 });
 
 describe('P07 — Jornada de valores', () => {
-  it('nenhuma cifra sem cadastro; valores após materiais para o paciente, mantidos na revisão; total antes de pagar', async () => {
+  it('orçamento estimado público (Ajustes MVP v1.1) sem desconto pessoal; valores do paciente mantidos na revisão; total antes de pagar', async () => {
     const anon = new Client(app);
-    expect((await anon.get('/api/care/price?itemCode=CAT-02B')).status).toBe(401);
+    const est = await anon.get('/api/care/price?itemCode=CAT-02B');
+    expect(est.status).toBe(200);
+    expect(est.body.personal).toEqual({ anonymous: true, primeActive: false, discountCents: 0, totalCents: 45990, noDiscountReason: null, usesRemaining: 0 });
+    expect(est.body.offer.inclusions.length).toBeGreaterThan(0);
+    expect((await anon.get('/api/care/price?itemCode=NAO-EXISTE')).status).toBe(404);
     expect(JSON.stringify((await anon.get('/api/care/needs')).body)).not.toMatch(/priceCents|monthlyPriceCents|capCents|R\$/);
     const c = await patient();
     const p = await c.get('/api/care/price?itemCode=CAT-02B');

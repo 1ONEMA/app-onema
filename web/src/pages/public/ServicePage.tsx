@@ -64,7 +64,7 @@ export function ServicePage() {
 
       <section className="flow-card mt">
         <h2>Próximo passo</h2>
-        <p>Entre ou crie sua conta, conte a necessidade e informe os materiais. O orçamento completo aparece antes de qualquer pagamento.</p>
+        <p>Consulte o valor antes de contratar. Sem compromisso: você só cria sua conta se decidir continuar.</p>
         <div className="row">
           <Link to={`/solicitar?necessidade=${need.key}`} className="btn green lg">Solicitar este cuidado <IconArrowRight size={18} /></Link>
           <button className="btn outline lg" onClick={openKary}>Tirar dúvidas com a Kary</button>

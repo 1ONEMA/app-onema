@@ -14,7 +14,7 @@ test('paciente, especialista e Central: jornada completa com evidências', async
   const p = info.project.name;
   // Início público no modelo do protótipo
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: /Enfermagem especializada\.\s*Cuidado onde você está/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Enfermagem especializada, no conforto da sua casa.' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mais segurança em cada etapa do seu atendimento.' })).toBeVisible();
   await expect(page.getByText('Café com a ONEMA')).toBeVisible();
   // Adendo v7: só "Ler mensagem"/"Recolher mensagem"; sem "Ocultar por hoje", "Não mostrar mais" ou "Fechar mensagem"
@@ -48,7 +48,6 @@ test('paciente, especialista e Central: jornada completa com evidências', async
   await expect(page.getByRole('heading', { name: 'Orientações' })).toBeVisible();
   expect(await page.locator('main').innerText()).not.toMatch(/R\$/);
   await shot(page, 'evid-03-saiba-mais', p);
-  // Ordem aprovada: cadastro/autenticação → necessidade → materiais → orçamento
   await page.getByRole('link', { name: /Solicitar este cuidado/ }).click();
   // Área de atendimento (cidade de São Paulo): CEP fora é recusado antes de qualquer cadastro
   const area = page.getByRole('dialog', { name: 'Onde será o atendimento?' });
@@ -57,19 +56,21 @@ test('paciente, especialista e Central: jornada completa com evidências', async
   await expect(area.getByText('Ainda não atendemos nesse CEP.')).toBeVisible();
   await area.getByRole('button', { name: 'Tentar outro CEP' }).click();
   await passCoverage(page);
-  await expect(page.getByRole('heading', { name: 'Entre ou crie sua conta para começar' })).toBeVisible();
+  // Ajustes MVP v1.1: visitante escolhe, vê o orçamento estimado e só então entra (a simulação é mantida).
+  await page.getByText('Pós-Alta 14 dias', { exact: true }).click();
+  await page.getByRole('button', { name: /Continuar/ }).click();
+  await page.getByText('Já tenho os materiais.').click();
+  await page.getByRole('button', { name: /Ver valores do atendimento/ }).click();
+  await expect(page.getByRole('heading', { name: 'Seu orçamento estimado' })).toBeVisible();
+  await expect(page.getByText('R$ 739,90').first()).toBeVisible();
+  await shot(page, 'evid-04-orcamento-visitante', p);
+  await page.getByRole('button', { name: /Continuar contratação/ }).click();
+  await expect(page.getByRole('heading', { name: 'Falta pouco para solicitar seu cuidado.' })).toBeVisible();
   await page.locator('#conteudo').getByRole('link', { name: 'Entrar' }).last().click();
   await page.getByLabel('E-mail').fill(p === 'mobile' ? 'responsavel.demo@exemplo.test' : 'paciente.demo@exemplo.test');
   await page.getByLabel('Senha').fill('Onema-Demo-2026');
   await page.getByRole('button', { name: 'Entrar' }).click();
   await expect(page).toHaveURL(/\/solicitar/);
-  await page.getByText('Pós-Alta 14 dias', { exact: true }).click();
-  await page.getByRole('button', { name: /Continuar/ }).click();
-  await page.getByText('Já tenho os materiais.').click();
-  await page.getByRole('button', { name: /Ver valores do atendimento/ }).click();
-  await expect(page.getByText('R$ 739,90').first()).toBeVisible();
-  await shot(page, 'evid-04-valores-paciente', p);
-  await page.getByRole('button', { name: /Continuar/ }).click();
   await expect(page.getByRole('heading', { name: 'Onde e quando?' })).toBeVisible();
   await page.getByLabel('Nome completo do paciente').fill('Maria Fictícia');
   await page.getByLabel('Telefone de contato no domicílio').fill('(11) 99999-9999');

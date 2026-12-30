@@ -24,6 +24,8 @@ interface Draft {
   address: Address; patientBirthDate: string; timeWindow: '' | 'MANHA' | 'TARDE' | 'NOITE' | 'QUALQUER'; relationship: string;
   /** A01: o pré-preenchimento com o cadastro próprio já foi feito nesta solicitação (não refaz depois de o usuário apagar). */
   selfPrefilled: boolean;
+  /** Valor do orçamento estimado visto na etapa de valores (para avisar se o total final mudar). */
+  estimateCents: number | null;
 }
 interface Address { cep: string; street: string; number: string; noNumber: boolean; complement: string; district: string; city: string; uf: string; reference: string }
 interface SelfProfile { name: string; phone: string; birthDate: string; address: Partial<Address> | null }
@@ -64,7 +66,7 @@ const isoToBr = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? v.split('-').rev
 const EMPTY: Draft = {
   step: 0, need: '', itemCode: '', infoText: '', materials: '', materialsDetail: '', materialsSupplyRequested: false,
   patientName: '', phone: '', location: '', whenPref: 'PROXIMOS_DIAS', whenDate: '', notes: '', forSelf: true, responsibleAuthorized: false, requestId: null,
-  address: EMPTY_ADDRESS, patientBirthDate: '', timeWindow: '', relationship: '', selfPrefilled: false,
+  address: EMPTY_ADDRESS, patientBirthDate: '', timeWindow: '', relationship: '', selfPrefilled: false, estimateCents: null,
 };
 /** Campos do serviço escolhido: trocar de serviço começa do zero (dados pessoais continuam). */
 const SERVICE_RESET: Partial<Draft> = { itemCode: '', infoText: '', materials: '', materialsDetail: '', materialsSupplyRequested: false, requestId: null };
@@ -80,7 +82,24 @@ const loadDraft = (): Draft => {
   try { const x = { ...EMPTY, ...JSON.parse(sessionStorage.getItem(DRAFT_KEY) ?? '{}') }; return { ...x, address: toAddress(x.address) }; } catch { return EMPTY; }
 };
 const saveDraft = (d: Draft) => { try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d)); } catch { /* sem armazenamento */ } };
-export const clearDraft = () => { try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* sem armazenamento */ } };
+export const clearDraft = () => { try { sessionStorage.removeItem(DRAFT_KEY); localStorage.removeItem(SIM_KEY); } catch { /* sem armazenamento */ } };
+/**
+ * Simulação anônima (Ajustes MVP v1.1): guarda só escolhas não sensíveis (cuidado, atendimento, materiais), com validade
+ * de 24 h, para sobreviver a cadastro, login ou recuperação de senha em outra aba. Nunca nome, CPF, endereço ou texto clínico.
+ */
+const SIM_KEY = 'onema.solicitacao.simulacao';
+const SIM_TTL = 24 * 3600_000;
+const saveSimulation = (d: Draft) => {
+  try { localStorage.setItem(SIM_KEY, JSON.stringify({ at: Date.now(), need: d.need, itemCode: d.itemCode, materials: d.materials, step: Math.min(d.step, 4) })); } catch { /* sem armazenamento */ }
+};
+const loadSimulation = (): Partial<Draft> | null => {
+  try {
+    const x = JSON.parse(localStorage.getItem(SIM_KEY) ?? 'null');
+    if (!x || typeof x.at !== 'number' || Date.now() - x.at > SIM_TTL) { localStorage.removeItem(SIM_KEY); return null; }
+    const materials = ['SIM', 'NAO', 'NAO_SEI'].includes(x.materials) ? x.materials : '';
+    return { need: String(x.need ?? '').slice(0, 40), itemCode: String(x.itemCode ?? '').slice(0, 40), materials, step: Number.isInteger(x.step) ? Math.max(0, Math.min(x.step, 4)) : 0 };
+  } catch { return null; }
+};
 
 const WHEN: Record<Draft['whenPref'], string> = { AGORA: 'Agora', HOJE: 'Hoje', PROXIMOS_DIAS: 'Nos próximos dias', AGENDAR: 'Escolher uma data' };
 /** Ajuste A02 (22/11/2026): textos exatos; mesmos valores do servidor (SIM → sem orientação; NAO/NAO_SEI → orientação solicitada). */
@@ -130,8 +149,8 @@ export function RequestFlow() {
   const nav = useNavigate();
   const [params] = useSearchParams();
   const catalog = useApi<any>('/api/care/needs');
-  const [d, setD] = useState<Draft>(loadDraft);
-  const set = (p: Partial<Draft>) => setD((x) => { const n = { ...x, ...p }; saveDraft(n); return n; });
+  const [d, setD] = useState<Draft>(() => { const x = loadDraft(); if (x.need) return x; const sim = loadSimulation(); return sim?.need ? { ...x, ...sim } : x; });
+  const set = (p: Partial<Draft>) => setD((x) => { const n = { ...x, ...p }; saveDraft(n); if (!n.requestId) saveSimulation(n); return n; });
   const [request, setRequest] = useState<any>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const submit = useSubmit<any>();
@@ -266,26 +285,9 @@ export function RequestFlow() {
 
   if (catalog.loading && !catalog.data) return <Loading />;
   if (catalog.error) return <ErrorState error={catalog.error} onRetry={catalog.reload} />;
-  // Ordem aprovada: cadastro/autenticação → necessidade → materiais → orçamento → pagamento.
-  if (!me?.user) {
-    const voltar = encodeURIComponent(`/solicitar${params.get('necessidade') ? `?necessidade=${params.get('necessidade')}` : ''}`);
-    const chosen = needs.find((n) => n.key === params.get('necessidade'));
-    return (
-      <div className="flow">
-        <div className="flow-card">
-          <div className="eyebrow-blue">Solicitar cuidado{chosen ? ` · ${chosen.title}` : ''}</div>
-          <h1 className="display">Entre ou crie sua conta para começar</h1>
-          <p className="muted">Com o cadastro, você informa a necessidade e os materiais e recebe o orçamento completo antes de qualquer pagamento. Criar a conta não gera cobrança nem obriga a contratar.</p>
-          <div className="row">
-            <Link className="btn deep" to={`/entrar?voltar=${voltar}`}>Entrar</Link>
-            <Link className="btn secondary" to={`/cadastro?voltar=${voltar}`}>Criar conta</Link>
-          </div>
-          <UrgentNote />
-        </div>
-      </div>
-    );
-  }
-  if (!isPatient) return <div className="flow"><div className="caution">Esta conta não é de paciente/titular. Use uma conta de paciente para solicitar cuidado.</div></div>;
+  // Ajustes MVP v1.1 (29/12/2026): etapas 1–4 (cuidado, materiais, orçamento estimado) públicas e anônimas;
+  // cadastro/login só em "Onde e quando", antes da revisão e do pagamento.
+  if (me?.user && !isPatient) return <div className="flow"><div className="caution">Esta conta não é de paciente/titular. Use uma conta de paciente para solicitar cuidado.</div></div>;
 
   return (
     <div className="flow">
@@ -304,6 +306,13 @@ export function RequestFlow() {
                 <IconArrowRight size={20} />
               </button>
             ))}
+            {needs.some((n) => n.key === 'AVALIACAO') && (
+              <button className="need-card" onClick={() => { const n = needs.find((x) => x.key === 'AVALIACAO'); set({ ...SERVICE_RESET, need: 'AVALIACAO', itemCode: n.offers.length === 1 ? n.offers[0].code : '', step: 1 }); setRequest(null); setFiles([]); window.scrollTo(0, 0); }}>
+                <span className="need-icon">?</span>
+                <span className="need-text"><strong>Não sei qual cuidado escolher</strong><span>Comece por uma avaliação de enfermagem: a enfermeira entende a necessidade e indica os próximos passos.</span></span>
+                <IconArrowRight size={20} />
+              </button>
+            )}
           </div>
           <UrgentNote />
         </>
@@ -328,9 +337,11 @@ export function RequestFlow() {
               </label>
             ))}
           </fieldset>
-          <Field label="Conte brevemente o que é importante (opcional)" hint="Não é necessário enviar exames ou dados detalhados agora.">
-            <textarea value={d.infoText} maxLength={600} onChange={(e) => set({ infoText: e.target.value })} placeholder="Ex.: ferida na perna há duas semanas" />
-          </Field>
+          {me?.user && (
+            <Field label="Conte brevemente o que é importante (opcional)" hint="Não é necessário enviar exames ou dados detalhados agora.">
+              <textarea value={d.infoText} maxLength={600} onChange={(e) => set({ infoText: e.target.value })} placeholder="Ex.: ferida na perna há duas semanas" />
+            </Field>
+          )}
           <div className="flow-actions"><Button className="deep" disabled={!d.itemCode} onClick={() => go(next(1))}>Continuar <IconArrowRight size={18} /></Button></div>
         </div>
       )}
@@ -364,21 +375,28 @@ export function RequestFlow() {
 
       {d.step === 3 && (
         <div className="flow-card">
-          <div className="eyebrow-blue">Valores do atendimento</div>
-          <h1 className="display">{offer?.name ?? 'Valores'}</h1>
+          <div className="eyebrow-blue">{offer?.name ?? 'Valores do atendimento'}</div>
+          <h1 className="display">Seu orçamento estimado</h1>
+          <p className="muted">Confira o valor e o que está incluído.</p>
           {price.loading && !price.data ? <Loading lines={2} /> : price.error ? <ErrorState error={price.error} onRetry={price.reload} /> : price.data && (
             <>
               <div className="price-box">
                 <div className="price-line"><span>Preço aprovado ({price.data.offer.actsLabel})</span><strong>{money(price.data.offer.priceCents)}</strong></div>
                 <div className="price-line"><span>Desconto ONEMA PRIME</span><strong>{price.data.personal.discountCents ? `− ${money(price.data.personal.discountCents)}` : money(0)}</strong></div>
                 {!price.data.personal.discountCents && <p className="small muted mb0">{price.data.personal.noDiscountReason ?? `Disponível para assinantes PRIME ativos (adesão separada de ${money(price.data.prime.monthlyPriceCents)}/mês).`}</p>}
-                <div className="price-line total"><span>Valor do atendimento</span><strong>{money(price.data.personal.totalCents)}</strong></div>
+                <div className="price-line total"><span>{price.data.personal.anonymous ? 'Valor estimado' : 'Valor do atendimento'}</span><strong>{money(price.data.personal.totalCents)}</strong></div>
               </div>
+              {price.data.offer.inclusions?.length > 0 && <>
+                <h3>Inclui</h3>
+                <ul className="check-list">{price.data.offer.inclusions.map((x: string) => <li key={x}><IconCheck size={18} />{x}</li>)}</ul>
+              </>}
+              {price.data.offer.exclusions?.length > 0 && <details className="small"><summary>O que não está incluído</summary><ul className="muted">{price.data.offer.exclusions.map((x: string) => <li key={x}>{x}</li>)}</ul></details>}
+              <p className="small muted">Simulação: não é reserva, atendimento confirmado nem garantia de preço ou agenda.</p>
               <p className="small muted">O PRIME é opcional e contratado separadamente ({money(price.data.prime.monthlyPriceCents)} por ciclo mensal): {price.data.prime.discountBps / 100}% de desconto, limitado a {money(price.data.prime.capCents)}, em um pedido elegível por ciclo mensal (pacotes: uma vez). Ele não é incluído automaticamente. <Link to="/prime">Conhecer o PRIME</Link></p>
               <p className="small muted">Não pedimos cartão para mostrar preços. O total final aparece na revisão, antes de qualquer autorização de pagamento.</p>
             </>
           )}
-          <div className="flow-actions"><Button className="deep" disabled={!price.data} onClick={() => go(4)}>Continuar <IconArrowRight size={18} /></Button></div>
+          <div className="flow-actions"><Button className="deep" disabled={!price.data} onClick={() => { set({ estimateCents: price.data?.personal.totalCents ?? null }); go(4); }}>Continuar contratação <IconArrowRight size={18} /></Button></div>
         </div>
       )}
 
@@ -388,11 +406,13 @@ export function RequestFlow() {
           <h1 className="display">Onde e quando?</h1>
           {!me?.user ? (
             <div className="stack">
-              <p>Para continuar, entre ou crie sua conta. Suas escolhas ficam guardadas nesta aba.</p>
+              <h2 className="mb0">Falta pouco para solicitar seu cuidado.</h2>
+              <p>Crie sua conta ou entre. Seu orçamento foi mantido.</p>
               <div className="row">
-                <Link className="btn deep" to={`/entrar?voltar=${encodeURIComponent('/solicitar')}`}>Entrar</Link>
-                <Link className="btn secondary" to={`/cadastro?voltar=${encodeURIComponent('/solicitar')}`}>Criar conta</Link>
+                <Link className="btn deep" to={`/cadastro?voltar=${encodeURIComponent('/solicitar')}`}>Criar conta</Link>
+                <Link className="btn secondary" to={`/entrar?voltar=${encodeURIComponent('/solicitar')}`}>Entrar</Link>
               </div>
+              <p className="small"><Link to="/esqueci-senha">Esqueci minha senha</Link></p>
             </div>
           ) : !isPatient ? (
             <div className="caution">Esta conta não é de paciente/titular. Use uma conta de paciente para solicitar cuidado.</div>
@@ -449,14 +469,14 @@ export function RequestFlow() {
         </div>
       )}
 
-      {d.step === 5 && request && <Review key={`${request.id}-${request.quoteVersion}`} request={request} notice={notice} onEdit={(s) => go(s)} onChange={setRequest} onPay={() => go(6)} />}
+      {d.step === 5 && request && <Review key={`${request.id}-${request.quoteVersion}`} request={request} estimateCents={d.estimateCents} notice={notice} onEdit={(s) => go(s)} onChange={setRequest} onPay={() => go(6)} />}
       {d.step === 5 && !request && <div className="flow-card"><p>Preencha “Onde e quando” para gerar o orçamento.</p><Button className="deep" onClick={() => go(4)}>Voltar</Button></div>}
       {d.step === 6 && request && <Pay request={request} onChange={(r) => { setRequest(r); go(5); }} />}
     </div>
   );
 }
 
-function Review({ request: r, notice, onEdit, onChange, onPay }: { request: any; notice: string | null; onEdit: (step: number) => void; onChange: (r: any) => void; onPay: () => void }) {
+function Review({ request: r, estimateCents, notice, onEdit, onChange, onPay }: { request: any; estimateCents: number | null; notice: string | null; onEdit: (step: number) => void; onChange: (r: any) => void; onPay: () => void }) {
   const q = r.quote;
   const [agree, setAgree] = useState(r.acceptanceValid);
   const accept = useSubmit<any>();
@@ -478,6 +498,9 @@ function Review({ request: r, notice, onEdit, onChange, onPay }: { request: any;
       <div className="eyebrow-blue">Escopo, logística e orçamento completo</div>
       <h1 className="display">Revise antes de confirmar</h1>
       {notice && <div className="caution" role="status">{notice}</div>}
+      {estimateCents != null && !q.pending && q.totalCents !== estimateCents && (
+        <div className="caution" role="status"><strong>O valor foi atualizado. Confira antes de confirmar.</strong> Valor estimado: {money(estimateCents)} · valor atual: <strong>{money(q.totalCents)}</strong>.</div>
+      )}
       <p className="small muted">Orçamento <span className="mono">{r.protocol}</span> · versão {r.quoteVersion} · emitido em {new Date(r.quoteIssuedAt).toLocaleString('pt-BR')} · válido até {new Date(r.quoteExpiresAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} (3 dias)</p>
       <div className="two">
         <section className="review-block">
