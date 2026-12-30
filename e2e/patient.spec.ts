@@ -17,7 +17,7 @@ test('paciente: cadastro, adesão PRIME, checkout com desconto, preferências, r
   await page.goto('/prime');
   await expect(page.getByText('R$ 34,90')).toBeVisible();
   await shot(page, 'prime-oferta', info.project.name);
-  await page.getByRole('link', { name: 'Conhecer e assinar' }).click();
+  await page.getByRole('link', { name: 'Assinar ONEMA PRIME' }).click();
   await expect(page.getByRole('heading', { name: 'Confira antes de assinar' })).toBeVisible();
   // nada pré-marcado; confirmação bloqueada sem aceite
   const boxes = page.locator('input[type=checkbox]');

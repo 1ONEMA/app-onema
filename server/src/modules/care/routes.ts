@@ -11,8 +11,8 @@ import { all, one, run, tx } from '../../db/db.ts';
 import { NEEDS } from '../../db/content/pricing-v1.ts';
 import { audit } from '../../lib/audit.ts';
 import { idempotent, parse, requireRoles } from '../../lib/context.ts';
-import { conflict, forbidden, notFound, unprocessable } from '../../lib/errors.ts';
-import { hmac, openField, safeEqual, sealField } from '../../lib/security.ts';
+import { AppError, conflict, forbidden, notFound, unprocessable } from '../../lib/errors.ts';
+import { hmac, openField, rateLimit, safeEqual, sealField } from '../../lib/security.ts';
 import { nowIso, protocol, randomToken, uid } from '../../lib/util.ts';
 import { PAYMENT_METHOD_KEYS, SANDBOX_METHODS, notify, quote } from '../prime/core.ts';
 import { cancelOrderPayment, realChargeAllowed } from '../../lib/asaas.ts';
@@ -175,16 +175,24 @@ export async function careRoutes(app: FastifyInstance) {
   });
 
   /** Etapa "Valores do atendimento": preço aprovado + desconto PRIME aplicável (logo após materiais). */
+  // Orçamento estimado (Ajustes MVP v1.1, 29/12/2026): público e anônimo nas etapas 1–4; o desconto PRIME pessoal só
+  // aparece para o paciente autenticado. O valor final é sempre recalculado no servidor na revisão.
   app.get('/api/care/price', async (req) => {
-    const a = patient(req);
+    const a = req.auth && req.auth.roles.includes('PACIENTE') ? req.auth : null;
+    if (!a && !await rateLimit(`price:${req.ip}`, 120, 60_000)) throw new AppError(429, 'RATE_LIMIT', 'Muitas consultas seguidas. Aguarde um instante e tente novamente.');
     const { itemCode } = parse(z.object({ itemCode: z.string().min(2).max(40) }), req.query);
     const offer = await offerByCode(itemCode);
     if (!offer || !offer.item.active) throw notFound('Atendimento não disponível no catálogo.');
     const params = (await one<any>('SELECT * FROM prime_parameters ORDER BY version DESC LIMIT 1'))!;
     const pub = publicOffer(offer);
     const hypothetical = Math.min(Math.floor((pub.priceCents * params.discount_bps + 5000) / 10000), params.discount_cap_cents);
-    const { _internal, ...q } = await quote(a.userId, itemCode);
-    const personal = { primeActive: q.primeActive, discountCents: q.discountCents, totalCents: q.finalPriceCents, noDiscountReason: q.noDiscountReason, usesRemaining: q.usesRemaining };
+    let personal: any;
+    if (a) {
+      const { _internal, ...q } = await quote(a.userId, itemCode);
+      personal = { primeActive: q.primeActive, discountCents: q.discountCents, totalCents: q.finalPriceCents, noDiscountReason: q.noDiscountReason, usesRemaining: q.usesRemaining };
+    } else {
+      personal = { anonymous: true, primeActive: false, discountCents: 0, totalCents: pub.priceCents, noDiscountReason: null, usesRemaining: 0 };
+    }
     return {
       offer: pub,
       primeExample: pub.primeEligible ? { discountCents: hypothetical, totalCents: pub.priceCents - hypothetical } : null,

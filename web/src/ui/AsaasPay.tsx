@@ -34,7 +34,7 @@ export function PendingPayment({ url, onPoll, what = 'pedido' }: { url: string |
   }, [onPoll]);
   return (
     <div className="caution" role="status">
-      <strong>Aguardando a confirmação do pagamento.</strong> Assim que o Asaas confirmar, o {what} é liberado automaticamente nesta tela.
+      <strong>Estamos verificando seu pagamento.</strong> Não pague novamente até conferirmos a situação. Assim que o Asaas confirmar, o {what} é liberado automaticamente nesta tela.
       {url && <div className="mt"><button type="button" className="btn sm deep" onClick={() => openPayment(url)}>Abrir a página de pagamento</button></div>}
     </div>
   );

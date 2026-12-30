@@ -4,7 +4,9 @@ import { S_BOTTOM, S_TOP } from './Brand';
 const KEY = 'onema.splash.visto';
 const seen = () => { try { return sessionStorage.getItem(KEY) === '1'; } catch { return false; } };
 /** Decidido uma vez por carregamento da página (testes automatizados — navigator.webdriver — não exibem a abertura). */
-const INITIAL = typeof window !== 'undefined' && !seen() && !navigator.webdriver;
+// Ajustes MVP v1.1: no site (navegador) a abertura não bloqueia o conteúdo; ela aparece só no app instalado.
+const installed = () => { try { return window.matchMedia?.('(display-mode: standalone)').matches || (navigator as any).standalone === true; } catch { return false; } };
+const INITIAL = typeof window !== 'undefined' && !seen() && !navigator.webdriver && installed();
 let finished = false;
 const markSeen = () => { try { sessionStorage.setItem(KEY, '1'); } catch { /* sem armazenamento */ } };
 
