@@ -6,6 +6,7 @@ import { dateTime, money } from '../../lib/format';
 import { Badge, Empty, ErrorState, Loading } from '../../ui/ui';
 import { IconStar } from '../../ui/icons';
 import { CampaignCard, TipCard } from '../../ui/Preventive';
+import { DailyVerse } from '../../ui/DailyVerse';
 import { CandidateNotice, useSpecialistPending } from '../../ui/CandidateNotice';
 
 /**
@@ -66,6 +67,7 @@ export function SpecialistHome() {
       <h2 className="section-title">Campanha do mês</h2>
       <CampaignCard access="public" />
       <TipCard />
+      <DailyVerse />
     </div>
   );
 }

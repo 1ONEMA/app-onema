@@ -5,6 +5,7 @@ import { Badge, Empty, ErrorState, Loading } from '../../ui/ui';
 import { useAuth } from '../../lib/auth';
 import { NavTile, firstName } from '../care/SpecialistScreens';
 import { CampaignCard, TipCard } from '../../ui/Preventive';
+import { DailyVerse } from '../../ui/DailyVerse';
 import { useEffect } from 'react';
 
 const fmtDay = (d?: string | null) => (d ? d.slice(0, 10).split('-').reverse().join('/') : '');
@@ -66,6 +67,7 @@ export function HubPage() {
       </div>
 
       <TipCard />
+      <DailyVerse />
 
       {invites.length > 0 && <div className="callout mt">Você tem {invites.length} convite(s) para apoiar um paciente. <Link to="/convites">Ver convites</Link></div>}
       <section className="surface mt">
