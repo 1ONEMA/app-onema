@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useProfile } from '../../Layout';
 import { CampaignCard, TipCard } from '../../ui/Preventive';
+import { DailyVerse } from '../../ui/DailyVerse';
 
 /**
  * Bem-estar (Ajustes de Telas 29/11/2026, p. 3): página pública, sem autenticação. Prévia da campanha do mês (imagem e
@@ -17,6 +18,7 @@ export function WellbeingPage() {
       <p className="screen-lead">Um espaço para refletir, prevenir e cuidar de você.</p>
       <CampaignCard access="public" offerTo={offerTo} />
       <TipCard />
+      <DailyVerse />
     </div>
   );
 }

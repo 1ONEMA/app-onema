@@ -16,6 +16,9 @@ test('paciente, especialista e Central: jornada completa com evidências', async
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Enfermagem especializada, no conforto da sua casa.' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Mais segurança em cada etapa do seu atendimento.' })).toBeVisible();
+  // Ajuste 30/12/2026: Café com a ONEMA saiu da Home e fica em Bem-estar, abaixo das Dicas de Prevenção
+  await expect(page.getByText('Café com a ONEMA')).toHaveCount(0);
+  await page.goto('/bem-estar');
   await expect(page.getByText('Café com a ONEMA')).toBeVisible();
   // Adendo v7: só "Ler mensagem"/"Recolher mensagem"; sem "Ocultar por hoje", "Não mostrar mais" ou "Fechar mensagem"
   await expect(page.getByText(/Ocultar por hoje|Não mostrar mais|Fechar mensagem/)).toHaveCount(0);
@@ -24,6 +27,7 @@ test('paciente, especialista e Central: jornada completa com evidências', async
   await shot(page, 'evid-01-inicio', p);
   await page.getByRole('button', { name: /Recolher mensagem/ }).click();
   await expect(page.getByText('A Ele toda honra e toda glória.')).toBeHidden();
+  await page.goto('/');
   // Catálogo público: "Saiba mais →" em todos os cards e nenhuma cifra
   await expect(page.locator('#catalogo').getByRole('link', { name: /Saiba mais sobre/ })).toHaveCount(8);
   await expect(page.getByText('Saber mais')).toHaveCount(0);

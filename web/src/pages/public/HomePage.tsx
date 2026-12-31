@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
 import { useApi } from '../../lib/hooks';
 import { money } from '../../lib/format';
-import { DailyVerse } from '../../ui/DailyVerse';
 import { openKary } from '../../ui/Kary';
 import { AppIcon } from '../../ui/Brand';
 import './home-lifescore.css';
@@ -209,8 +208,6 @@ export function HomePage() {
           <figcaption>ONEMA SAÚDE</figcaption>
         </figure>
       </section>
-      <DailyVerse />
-
 
       <section className="section" id="sobre">
         <div className="eyebrow-teal">Sobre nós</div>
